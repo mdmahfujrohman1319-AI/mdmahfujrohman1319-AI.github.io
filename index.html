@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI Bondhu</title>
+<meta name="theme-color" content="#041F4E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI Bondhu">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, premium executive instrument — few hues, air, exact numbers.
+   IDEA: a CEO's command console: the day as a ring, money as a ledger, people as a roster, an assistant on call.
+   PICTURE: the "Day Ring" — a 24h dial with meetings as teal arcs and a live now-hand, on a deep navy hero.
+   COLOUR and TYPE: light teal ground, white cards, Abhijan navy #041F4E, teal #0DA59E; Plus Jakarta Sans + Hind Siliguri.
+   LAYOUT: navy sidebar on desktop, bottom tab bar with a centre AI tab on phone; every module opens mid-use. */
+:root{color-scheme:light dark;
+--bg:light-dark(#EAF7F6,#051529);--card:light-dark(#FFFFFF,#0A2342);--ink:light-dark(#041F4E,#E4F3F2);
+--mut:light-dark(#5A6C88,#8EA5C0);--line:light-dark(#D3E8E6,#163657);--teal:light-dark(#0DA59E,#2BC4BB);
+--soft:light-dark(#D7F2EF,#0D3448);--navy:#041F4E;--bad:light-dark(#CF3E57,#FF7A8E);--warn:light-dark(#B9740F,#F2B55A);
+--outc:light-dark(#041F4E,#8EA5C0);--tint:light-dark(#F4FBFA,#081D38);--r:18px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans","Hind Siliguri",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.app{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;overflow:auto;padding:22px 14px;background:var(--navy);color:#DDF3F1;display:flex;flex-direction:column;gap:2px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 20px;font-weight:800;font-size:18px;color:#fff}
+.mark{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#0DA59E,#5FE0D6);display:grid;place-items:center;color:var(--navy);font-weight:800}
+.nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;color:#B9D7DA;text-decoration:none;font-weight:600;font-size:15px}
+.nav a:hover{background:rgba(255,255,255,.06)}
+.nav a.on{background:#0DA59E;color:#fff}
+.nav a.ai{margin:6px 0;background:rgba(13,165,158,.16);color:#7FE6DE}
+.nav a.ai.on{background:#0DA59E;color:#fff}
+.nav svg{width:19px;height:19px;flex:none}
+.side .foot{margin-top:auto;font-size:13px;color:#7FA3B3;padding:12px 10px 0;display:flex;flex-direction:column;gap:8px}
+main{padding:clamp(18px,3vw,36px) clamp(14px,3vw,40px) 120px;max-width:1320px;width:100%}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.top h1{margin:0;font-size:clamp(26px,3.4vw,36px);line-height:1.05;font-weight:800;text-wrap:balance}
+.top p{margin:4px 0 0;color:var(--mut);font-size:15px}
+.btn{border:0;border-radius:12px;padding:0 16px;min-height:44px;font-weight:700;background:var(--teal);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;text-decoration:none}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.line{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn.glass{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.btn svg{width:18px;height:18px}
+.btn[disabled]{opacity:.55;cursor:default}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.card h2{margin:0 0 12px;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 .sp{flex:1}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c7{grid-column:span 7}.c6{grid-column:span 6}.c5{grid-column:span 5}.c4{grid-column:span 4}.c3{grid-column:span 3}
+.hero{background:radial-gradient(120% 140% at 100% 0%,#0DA59E 0%,#0A4E72 38%,#041F4E 72%);color:#E9FAF8;border:0;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:20px;align-items:center;padding:26px}
+.hero h2{font-size:clamp(22px,2.8vw,30px);line-height:1.12;font-weight:800;color:#fff;margin:0 0 8px;display:block;text-wrap:balance}
+.hero .sub{color:#B5E3E0;font-size:15px;margin:0 0 14px}
+.hero .acts2{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.ring{width:100%;max-width:250px;aspect-ratio:1;justify-self:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.kpi{display:flex;flex-direction:column;gap:2px}
+.kpi .l{font-size:13px;color:var(--mut);font-weight:600}
+.kpi .v{font-size:clamp(21px,2.3vw,27px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .d{font-size:13px;color:var(--mut)}
+.kc{display:flex;flex-direction:column;gap:6px;overflow:hidden;position:relative}
+.kc .top2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kc .l{font-size:13px;color:var(--mut);font-weight:600}
+.kc .v{font-size:clamp(22px,2.3vw,28px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.kc .d{font-size:13px;color:var(--mut)}
+.dl{font-size:12px;font-weight:800;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.dl.pos{background:light-dark(#D7F2EF,#0D3E46);color:var(--teal)}.dl.neg{background:light-dark(#FDE3E8,#4A1625);color:var(--bad)}.dl.flat{background:var(--soft);color:var(--mut)}
+.spk{width:100%;height:58px;display:block;margin-top:2px}
+.spk .ln{fill:none;stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.mb{display:flex;align-items:flex-end;gap:6px;height:58px;margin-top:2px}
+.mb .g{flex:1;display:flex;align-items:flex-end;gap:2px;height:100%;min-width:0}
+.mb i{flex:1;border-radius:4px 4px 1px 1px;min-height:2px;display:block}
+.mb i.in{background:var(--teal)}.mb i.out{background:var(--outc);opacity:.85}
+.kc .ft{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.biz{background:linear-gradient(135deg,var(--card),var(--tint))}
+.bizg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.bizg .kpi{border-left:3px solid var(--teal);padding-left:12px}
+.muted{color:var(--mut)}.up{color:var(--teal)}.down{color:var(--bad)}
+.list{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.row .t small{color:var(--mut);font-size:13px;display:block}
+.row .amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.clk{cursor:pointer}
+.tm{font-weight:800;font-variant-numeric:tabular-nums;width:56px;flex:none;font-size:15px;white-space:nowrap}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--ink);white-space:nowrap}
+.tag.high,.tag.lapsed,.tag.overdue{background:light-dark(#FDE3E8,#4A1625);color:var(--bad)}
+.tag.med,.tag.check,.tag.pending,.tag.soon{background:light-dark(#FDF0DC,#45300F);color:var(--warn)}
+.tag.g{background:light-dark(#E3ECFF,#17305C)}
+.chk{width:26px;height:26px;border-radius:8px;border:2px solid var(--teal);background:transparent;flex:none;display:grid;place-items:center;padding:0;color:#fff;font-size:14px}
+.chk.on{background:var(--teal)}
+.av{width:36px;height:36px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none;color:var(--ink)}
+.av svg{width:18px;height:18px}
+.bar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal);border-radius:9px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.seg button{border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:38px;padding:0 14px;font-weight:600;font-size:14px}
+.seg button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+:root[data-theme=dark] .seg button.on{background:var(--teal);border-color:var(--teal)}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.week button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:8px 0;display:flex;flex-direction:column;align-items:center;min-height:62px}
+.week button small{font-size:12px;color:var(--mut)}
+.week button b{font-size:18px}
+.week button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.week button.on small{color:#E2FFFC}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--teal);margin-top:2px}
+.week button.on .dot{background:#fff}
+.free{border:1px dashed var(--teal);background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;text-align:left;width:100%}
+.empty{color:var(--mut);font-size:14px;padding:12px 0}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.col{background:var(--tint);border:1px solid var(--line);border-radius:var(--r);padding:12px;min-height:120px}
+.col h3{margin:2px 4px 10px;font-size:14px;display:flex;justify-content:space-between}
+.tc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;cursor:pointer}
+.tc b{display:block;font-size:15px;margin-bottom:6px;font-weight:600;overflow-wrap:anywhere}
+.tc .m{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mut)}
+.ta{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.ta a,.ta button{font-size:12px;font-weight:700;border-radius:9px;padding:6px 10px;border:1px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink);min-height:32px;display:inline-flex;align-items:center}
+.ta a.wa{background:#E6F7EC;border-color:#BFE8CD;color:#13723A}
+:root[data-theme=dark] .ta a.wa{background:#0F3322;border-color:#1D5A3A;color:#8BE3AE}
+.od{color:var(--bad);font-weight:700}
+.note{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;text-align:left;width:100%;display:block}
+.note b{display:block;margin-bottom:4px}
+.note p{margin:0;color:var(--mut);font-size:14px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.ng{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.int{display:flex;gap:14px;align-items:flex-start}
+.int .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.st.live{background:light-dark(#D7F2EF,#0D3E46);color:var(--teal)}
+.st.plan{background:light-dark(#EEF1F6,#18304F);color:var(--mut)}
+.st.off{background:light-dark(#FDF0DC,#45300F);color:var(--warn)}
+.hab{display:flex;gap:6px;flex-wrap:wrap}
+.hab button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:700;padding:0}
+.hab button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+.banner{background:var(--soft);border-radius:14px;padding:10px 14px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.banner span{flex:1 1 200px}
+.brief{font-size:15px}
+.brief h4{margin:12px 0 4px;font-size:15px}
+.brief p{margin:0 0 8px}
+.brief ul{margin:0 0 8px;padding-left:20px}
+.brief li{margin:2px 0}
+.ov{position:fixed;inset:0;background:rgba(4,20,45,.5);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.ov.on{display:flex}
+.sheet{background:var(--card);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:22px}}
+.sheet h3{margin:0 0 14px;font-size:20px}
+.fld{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.fld label{font-size:13px;font-weight:700;color:var(--mut)}
+.fld input,.fld select,.fld textarea{border:1px solid var(--line);background:var(--bg);border-radius:12px;min-height:46px;padding:10px 12px;font-size:16px;width:100%}
+.fld textarea{min-height:96px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
+.acts .del{margin-right:auto;background:transparent;color:var(--bad);border:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:14px;padding:12px 16px;display:none;gap:12px;align-items:center;z-index:60;font-size:14px;max-width:92vw}
+.toast.on{display:flex}
+.toast button{background:#0DA59E;border:0;color:#fff;border-radius:9px;padding:6px 10px;font-weight:700}
+.fab{position:fixed;right:22px;bottom:24px;width:58px;height:58px;border-radius:18px;background:var(--teal);color:#fff;border:0;font-size:30px;line-height:1;box-shadow:0 10px 24px rgba(13,165,158,.35);z-index:40}
+.qa{position:fixed;right:22px;bottom:92px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px;display:none;flex-direction:column;z-index:41;box-shadow:0 12px 30px rgba(4,31,78,.18);min-width:220px}
+.qa.on{display:flex}
+.qa button{background:transparent;border:0;text-align:left;padding:12px 16px;border-radius:10px;font-weight:600;min-height:44px}
+.qa button:hover{background:var(--soft)}
+.tabs{display:none}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mut);font-weight:600;font-size:13px;padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:10px 6px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* assistant */
+.chat{display:flex;flex-direction:column;gap:12px;min-height:46vh;padding-bottom:12px}
+.msg{max-width:88%;padding:12px 15px;border-radius:18px;font-size:15px;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:var(--navy);color:#fff;border-bottom-right-radius:6px;white-space:pre-wrap}
+:root[data-theme=dark] .msg.u{background:#0DA59E}
+.msg.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.msg.a h4{margin:10px 0 4px}.msg.a p{margin:0 0 8px}.msg.a ul{margin:0 0 8px;padding-left:20px}
+.msg .ma{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.compose{position:sticky;bottom:0;background:var(--bg);padding:10px 0 4px;display:flex;gap:8px;align-items:flex-end}
+.compose textarea{flex:1;border:1px solid var(--line);background:var(--card);border-radius:16px;min-height:52px;max-height:160px;padding:14px;font-size:16px;resize:none}
+.mic{width:52px;height:52px;border-radius:16px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none;padding:0}
+.mic svg{width:22px;height:22px}
+.mic.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.send{width:52px;height:52px;border-radius:16px;flex:none;padding:0}
+.sugg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.sugg button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px;text-align:left}
+/* lock screen & vault */
+#lock{display:none;position:fixed;inset:0;z-index:100;background:radial-gradient(120% 90% at 100% 0%,#0DA59E 0%,#0A4E72 35%,#041F4E 70%);color:#E9FAF8;align-items:center;justify-content:center;padding:24px}
+.locked #lock{display:flex}.locked .ov{z-index:110}.locked .app,.locked .tabs,.locked .fab,.locked .qa{display:none}
+.lk{width:min(400px,100%);text-align:center}
+.lk .mark{width:64px;height:64px;border-radius:20px;font-size:28px;margin:0 auto 18px}
+.lk h1{margin:0 0 6px;font-size:28px;color:#fff}.lk p{margin:0 0 20px;color:#B5E3E0;font-size:15px}
+.lk input{width:100%;min-height:52px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;padding:12px 16px;font-size:17px;margin-bottom:12px;text-align:center}
+.lk input::placeholder{color:#9CCFCB}
+.lk .btn{width:100%;min-height:52px;font-size:16px}
+.lk .err{color:#FFB3C0;font-size:14px;min-height:20px;margin-bottom:8px}
+.lk .bigmic{width:110px;height:110px;border-radius:50%;border:0;background:#0DA59E;color:#fff;display:grid;place-items:center;margin:8px auto 16px;box-shadow:0 0 0 10px rgba(13,165,158,.2)}
+.mic.venr{width:96px;height:96px;border-radius:50%;margin:14px auto 8px;display:grid}.mic.venr svg{width:40px;height:40px}
+.lk .bigmic svg{width:44px;height:44px}.lk .bigmic.on{background:#CF3E57;box-shadow:0 0 0 14px rgba(207,62,87,.25)}
+.lk a,.lk .lnk{color:#9CE9E2;font-size:14px;background:none;border:0;text-decoration:underline;margin-top:14px;display:inline-block}
+.pw{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em;overflow-wrap:anywhere}
+.vrow .ta{margin-top:0}
+.pwin{display:flex;gap:6px}.pwin input{flex:1}
+/* report (fixed colours for PDF) */
+.rep{background:#fff;color:#041F4E;border-radius:18px;padding:28px;border:1px solid #D3E8E6;font-size:14px}
+.rep h3{margin:0;font-size:24px}
+.rep h4{margin:18px 0 8px;font-size:16px;color:#0DA59E}
+.rep .rk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.rep .rk div{background:#EAF7F6;border-radius:12px;padding:10px}
+.rep .rk b{display:block;font-size:18px}
+.rep .rk span{font-size:12px;color:#5A6C88}
+.rep table td,.rep table th{border-color:#D3E8E6;color:#041F4E}
+.rep .muted{color:#5A6C88}
+@media(max-width:1000px){.c8,.c7,.c6,.c5,.c4{grid-column:span 12}.c3{grid-column:span 6}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.bizg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:45}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:700;color:var(--mut);text-decoration:none;padding:6px 0;min-height:48px}
+.tabs a.on{color:var(--teal)}.tabs svg{width:22px;height:22px}
+.tabs a.mid span{width:44px;height:44px;border-radius:15px;background:var(--teal);color:#fff;display:grid;place-items:center;margin-top:-18px;box-shadow:0 8px 18px rgba(13,165,158,.35)}
+.fab{bottom:88px}.qa{bottom:154px}.toast{bottom:150px}.compose{bottom:72px}
+main{padding-top:calc(18px + env(safe-area-inset-top))}}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr);padding:20px}.ring{max-width:210px;order:-1}.c3{grid-column:span 6}.cols{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}.rep .rk{grid-template-columns:repeat(2,minmax(0,1fr))}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.view{animation:in .28s ease}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div id="auth"><div class="lk"><div class="mark">B</div><h1 id="auTitle">AI Bondhu</h1><p id="auSub">Sign in to your app</p>
+<form id="auForm"><input id="auEmail" type="email" placeholder="Email" autocomplete="username" aria-label="Email"><input id="auPw" type="password" placeholder="App password" autocomplete="current-password" aria-label="App password"><div class="err" id="auErr"></div><button class="btn" id="auBtn">Sign in</button></form>
+<form id="auSetup" style="display:none"><input id="suCode" placeholder="Setup code (from Claude)" autocomplete="one-time-code" aria-label="Setup code"><input id="suPw" type="password" placeholder="New app password (10+ characters)" autocomplete="new-password" aria-label="New password"><input id="suPw2" type="password" placeholder="Type it again" autocomplete="new-password" aria-label="Repeat password"><div class="err" id="suErr"></div><button class="btn">Set password &amp; sign in</button></form>
+<button class="lnk" id="auToggle">First time here, or forgot the password?</button></div></div>
+<style>#auth{position:fixed;inset:0;z-index:200;background:radial-gradient(120% 90% at 100% 0%,#0DA59E 0%,#0A4E72 35%,#041F4E 70%);color:#E9FAF8;display:flex;align-items:center;justify-content:center;padding:24px}#auth.off{display:none}</style>
+<script>
+window.__PWA=true;
+(function(){
+const SBURL='https://rxewhhxvmslrczpymcck.supabase.co',SBKEY='sb_publishable_hR8tLLvDb2vZmR71UfuVkw_flVsncMB';
+const sb=window.supabase.createClient(SBURL,SBKEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'aibondhu-auth'}});
+let uid=null,readyRes;const ready=new Promise(r=>readyRes=r);
+const A=document.getElementById('auth'),$=id=>document.getElementById(id);
+function done(u){uid=u.id;A.classList.add('off');readyRes()}
+sb.auth.getSession().then(({data})=>{if(data&&data.session)done(data.session.user)});
+$('auToggle').onclick=()=>{const s=$('auSetup').style.display==='none';$('auSetup').style.display=s?'':'none';$('auForm').style.display=s?'none':'';$('auSub').textContent=s?'Enter the setup code Claude gave you and choose a password':'Sign in to your app';$('auToggle').textContent=s?'Back to sign in':'First time here, or forgot the password?'};
+$('auForm').onsubmit=async e=>{e.preventDefault();$('auErr').textContent='Signing in…';const{data,error}=await sb.auth.signInWithPassword({email:$('auEmail').value.trim(),password:$('auPw').value});if(error){$('auErr').textContent='Wrong email or password';return}$('auPw').value='';done(data.user)};
+$('auSetup').onsubmit=async e=>{e.preventDefault();const p=$('suPw').value;if(p.length<10){$('suErr').textContent='Use at least 10 characters';return}if(p!==$('suPw2').value){$('suErr').textContent='Passwords do not match';return}$('suErr').textContent='Setting up…';
+ const{data:email,error}=await sb.rpc('owner_setup',{p_code:$('suCode').value.trim(),p_password:p});if(error){$('suErr').textContent=error.message.includes('code')?'That setup code is not valid':error.message;return}
+ const r=await sb.auth.signInWithPassword({email,password:p});if(r.error){$('suErr').textContent='Password set — now sign in';return}done(r.data.user)};
+const db={doc(path){return{
+ async get(){await ready;if(path==='pems/state'){const{data}=await sb.from('app_state').select('state').eq('user_id',uid).maybeSingle();return data&&data.state&&Object.keys(data.state).length?{state:JSON.stringify(data.state)}:null}
+  if(path==='pems/brief'){const{data}=await sb.from('brief').select('text,at').eq('user_id',uid).maybeSingle();return data&&data.text?{text:data.text,at:Date.parse(data.at)}:null}return null},
+ async set(v){await ready;if(path!=='pems/state')return;const{error}=await sb.from('app_state').upsert({user_id:uid,state:JSON.parse(v.state),updated_at:new Date().toISOString()});if(error)throw error}}},
+ collection(){return{doc(){return{get:async()=>null,set:async()=>{}}}}}};
+async function pull(){if(!uid)return;const{data}=await sb.from('app_state').select('state').eq('user_id',uid).maybeSingle();if(data&&data.state)window.dispatchEvent(new CustomEvent('pems-remote',{detail:data.state}))}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+let dict=null;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){const h={};let rec=null;dict={start(){rec=new SR();rec.lang='bn-BD';rec.interimResults=true;rec.continuous=true;rec.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)h.f&&h.f({text:t});else h.p&&h.p({text:t})}};rec.onend=()=>h.s&&h.s({state:'idle'});rec.onerror=()=>{};rec.start();h.s&&h.s({state:'listening'});return Promise.resolve()},stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()},onPartial(f){h.p=f},onFinal(f){h.f=f},onState(f){h.s=f}}}
+const downloads={async save({filename,data}){const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}};
+window.claude={use:async n=>n==='db'?(await ready,db):n==='dictation'?dict:n==='downloads'?downloads:null};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="mark">B</div>AI Bondhu</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot"><span id="syncState">Saved on this device</span><button class="btn sm glass" id="installBtn" style="display:none">Install on computer</button></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<nav class="tabs" id="tabs"></nav>
+<button class="fab" id="fab" aria-label="Quick add">+</button>
+<div class="qa" id="qa">
+  <button data-q="task">New task / delegate</button>
+  <button data-q="tx">Money in / out</button>
+  <button data-q="event">Meeting / schedule</button>
+  <button data-q="note">Note / idea</button>
+  <button data-q="renewal">Renewal / document</button>
+  <button data-q="trip">Trip</button>
+</div>
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
+<div id="lock" role="dialog" aria-modal="true" aria-label="AI Bondhu is locked"></div>
+<div id="repHold" style="position:fixed;left:-10000px;top:0;width:794px"></div>
+
+<script>
+{
+/* ================= icons & basics ================= */
+const IC={
+home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ai:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>',
+tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/>',
+money:'<rect x="2.5" y="6" width="19" height="13" rx="3"/><path d="M2.5 10h19M16 15h2"/>',
+calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+inbox:'<path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1.5 3h5L16 13h5"/>',
+renewals:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+travel:'<path d="M2.5 15.5l19-7-2-3-7 3.5L6 6 4 7l4.5 5-4 2-2-1z"/><path d="M3 20h18"/>',
+team:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/>',
+notes:'<path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 13h8M8 17h6"/>',
+goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+life:'<path d="M12 21s-8-4.7-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.3-8 11-8 11z"/>',
+reports:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 17v-4M12 17v-7M15 17v-2"/>',
+connect:'<path d="M9 7H6a5 5 0 0 0 0 10h3M15 7h3a5 5 0 0 1 0 10h-3M8 12h8"/>',
+more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+vault:'<rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/>',
+mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+send:'<path d="M4 12l16-8-6 16-2.5-6.5z"/>'};
+const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
+const ROUTES=[['home','Dashboard'],['ai','Ask AI Bondhu'],['tasks','Tasks & delegation'],['calendar','Schedule'],['money','Money'],['inbox','Inbox, files & meetings'],['renewals','Renewals & documents'],['vault','Passwords'],['travel','Travel'],['team','Team'],['notes','Notes & decisions'],['goals','Goals & OKR'],['life','Personal life'],['reports','Weekly report'],['connect','Connections & settings']];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dOff=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
+const TODAY=()=>iso(new Date());
+const fmtD=s=>{if(!s)return'';const d=new Date(s+'T00:00');return isNaN(d)?'':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:d.getFullYear()!==new Date().getFullYear()?'numeric':undefined})};
+const daysTo=s=>Math.round((new Date(s+'T00:00')-new Date(TODAY()+'T00:00'))/864e5);
+const mins=t=>{const[a,b]=(t||'0:0').split(':').map(Number);return(a||0)*60+(b||0)};
+const hm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const safeUrl=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:'';
+
+/* ================= data ================= */
+const REAL_RENEWALS=()=>[].map(([name,prov,amt,cur,next,cycle,status,kind,note])=>({id:uid(),name,prov,amt,cur,next,cycle,status,kind,note}));
+
+function sample(){return EMPTY()}
+function SET0(){return{name:'Mahfuj',rate:28.5,usd:122,dayStart:'09:00',dayEnd:'22:00',pa:'off'}}
+const EMPTY=()=>({v:2,settings:SET0(),people:[],tasks:[],accounts:[],tx:[],expected:[],renewals:REAL_RENEWALS(),events:[],notes:[],goals:[],habits:[],trips:[],cache:{},brief:null,moneyClean:true});
+function migrate(s){if(!s||typeof s!=='object')return sample();
+ s.settings={...SET0(),...(s.settings||{})};
+ for(const k of['people','tasks','accounts','tx','expected','events','notes','goals','habits','trips'])if(!Array.isArray(s[k]))s[k]=[];
+ if(!Array.isArray(s.renewals)){s.renewals=REAL_RENEWALS();(s.bills||[]).forEach(b=>s.renewals.push({id:b.id||uid(),name:b.name,prov:'',amt:b.amt,cur:b.cur,next:b.due,cycle:b.freq==='once'?'once':b.freq,status:'active',kind:'bill',note:''}))}
+ delete s.bills;delete s.odoo;s.cache=s.cache||{};
+ if(!s.moneyClean){const SA={a1:'Company-linked bank (BDT)',a2:'bKash personal',a3:'Maybank (MYR)',a4:'Cash in hand (MYR)'};const smp=s.accounts.filter(a=>SA[a.id]===a.name).map(a=>a.id);
+  s.accounts=s.accounts.filter(a=>!smp.includes(a.id));s.tx=s.tx.filter(t=>!smp.includes(t.acc));
+  const SE=['Student visa batch — university commission','Owner draw — December','OTA takeover — first month margin'];s.expected=s.expected.filter(e=>!SE.includes(e.from));
+  s.renewals=s.renewals.filter(r=>r.note!=='Sample');s.moneyClean=true}
+ s.v=2;return s}
+
+/* ================= storage: account db (all devices) + local copy ================= */
+let S=null,ref=null,briefRef=null,saving=false,pending=false,G=[],gState='idle';
+const LK='pems_ceo_v1';
+try{const r=localStorage.getItem(LK);if(r)S=JSON.parse(r)}catch(e){}
+S=S?migrate(S):sample();
+const setSync=t=>{const e=document.getElementById('syncState');if(e)e.textContent=t};
+const SB_PROJECT='rxewhhxvmslrczpymcck',OWNER='',CLAUDE_URL='https://claude.ai/artifact/6kGQmjXGYGtUqH8oGqPvBc';
+let sbReady=false,sbBusy=false,sbAgain=false;
+async function sql(q){const p=await call('Supabase','execute_sql',{project_id:SB_PROJECT,query:q});const t=typeof p==='string'?p:(p&&typeof p.result==='string'?p.result:JSON.stringify(p));const m=t.match(/>\s*(\[[\s\S]*\])\s*<\/untrusted/);return m?JSON.parse(m[1]):(findArr(p)||[])}
+async function sbPull(){if(window.__PWA)return;try{const W=`lower(u.email)='${OWNER}'`;
+ const r=await sql(`select (select a.state::text from public.app_state a join auth.users u on u.id=a.user_id where ${W}) as s,(select state::text from public.seed_state where email='${OWNER}') as seed,(select b.text from public.brief b join auth.users u on u.id=b.user_id where ${W}) as btext,(select extract(epoch from b.at)*1000 from public.brief b join auth.users u on u.id=b.user_id where ${W}) as bat`);
+ const row=r[0]||{};const raw=row.s||row.seed;
+ if(raw){const rs=JSON.parse(raw);if((rs._at||0)>(S._at||0)){S=migrate(rs);try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}flush()}}
+ if(row.btext&&(!S.brief||Number(row.bat)>(S.brief.at||0)))S.brief={text:String(row.btext),at:Number(row.bat),src:'scheduled'};
+ sbReady=true;render();if(!raw||(JSON.parse(raw)._at||0)<(S._at||0))sbPush()}catch(e){sbReady=true}}
+async function sbPush(){if(window.__PWA||!sbReady)return;if(sbBusy){sbAgain=true;return}sbBusy=true;
+ try{const j=JSON.stringify(S);let tag='$sb'+uid()+'$';while(j.includes(tag))tag='$sb'+uid()+'$';
+  await sql(`insert into public.seed_state(email,state,at) values ('${OWNER}',${tag}${j}${tag}::jsonb,now()) on conflict(email) do update set state=excluded.state,at=now();
+insert into public.app_state(user_id,state,updated_at) select id,${tag}${j}${tag}::jsonb,now() from auth.users where lower(email)='${OWNER}' on conflict(user_id) do update set state=excluded.state,updated_at=now(),rev=public.app_state.rev+1 where coalesce((public.app_state.state->>'_at')::bigint,0)<=coalesce((excluded.state->>'_at')::bigint,0);`);
+  setSync('Synced · phone app too')}catch(e){}
+ sbBusy=false;if(sbAgain){sbAgain=false;sbPush()}}
+window.addEventListener('pems-remote',e=>{const st=e.detail;if(st&&(st._at||0)>(S._at||0)){S=migrate(st);try{localStorage.setItem(LK,JSON.stringify(S))}catch(x){}render()}});
+async function flush(){if(!ref)return;if(saving){pending=true;return}saving=true;
+ try{await ref.set({state:JSON.stringify(S),at:Date.now()});setSync('Synced to your account')}catch(e){setSync('Saved on this device')}
+ saving=false;if(pending){pending=false;flush()}else sbPush()}
+let tmr;function save(keepSample){if(!keepSample)S.sample=false;S._at=Date.now();try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}clearTimeout(tmr);tmr=setTimeout(flush,700)}
+const docData=r=>r&&(typeof r.data==='function'?r.data():(r.data!==undefined?r.data:r));
+let USE=null;const use=n=>{try{return window.claude&&claude.use?claude.use(n):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+(async()=>{try{const db=await use('db');if(!db)return;
+ ref=db.doc('pems/state');briefRef=db.doc('pems/brief');
+ const to=setTimeout(()=>setSync('Saved on this device'),10000);
+ const r=docData(await ref.get());clearTimeout(to);
+ if(r&&typeof r.state==='string'){S=migrate(JSON.parse(r.state));try{localStorage.setItem(LK,r.state)}catch(e){}}
+ else{try{const user=await use('user');const id=user&&await user.id();if(id){const o=docData(await db.collection('data/users/'+id).doc('pems').get());if(o&&typeof o.state==='string')S=migrate(JSON.parse(o.state))}}catch(e){}flush()}
+ try{const b=docData(await briefRef.get());if(b&&b.text&&(!S.brief||(b.at||0)>(S.brief.at||0)))S.brief={text:String(b.text),at:b.at||Date.now(),src:'scheduled'}}catch(e){}
+ setSync('Synced to your account');render();autoSync();sbPull()}catch(e){setSync('Saved on this device')}})();
+
+/* ================= helpers ================= */
+const person=id=>id==='me'?{name:'Me',role:'Founder & CEO'}:(S.people.find(p=>p.id===id)||{name:'Unassigned',role:''});
+const ini=n=>String(n).split(/\s+/).filter(w=>/^\p{L}/u.test(w)).slice(-2).map(w=>w[0]).join('').toUpperCase()||'?';
+const toBDT=(a,c)=>c==='MYR'?a*S.settings.rate:c==='USD'?a*S.settings.usd:a;
+const SYM={BDT:'৳',MYR:'RM ',USD:'US$ '};
+const money=(a,c='BDT')=>(SYM[c]||'')+(c==='BDT'?Math.round(a).toLocaleString('en-IN'):Number(a).toLocaleString('en-US',{maximumFractionDigits:2}));
+const accBal=a=>a.open+S.tx.filter(t=>t.acc===a.id).reduce((s,t)=>s+(t.type==='in'?t.amt:-t.amt),0);
+const netBDT=()=>S.accounts.reduce((s,a)=>s+toBDT(accBal(a),a.cur),0);
+const monthKey=s=>s.slice(0,7);
+const STAT={todo:'To do',doing:'In progress',wait:'Waiting on',done:'Done'};
+const openTasks=()=>S.tasks.filter(t=>t.status!=='done');
+const prioN=p=>p==='high'?0:p==='med'?1:2;
+const dueTxt=t=>{if(!t.due)return'';const n=daysTo(t.due);return n<0?`<span class="od">${-n}d overdue</span>`:n===0?'<span class="od">Today</span>':n===1?'Tomorrow':fmtD(t.due)};
+const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);if(/^01\d{9}$/.test(d))d='88'+d;else if(/^0\d{8,10}$/.test(d))d='6'+d;return d};
+const waLink=(phone,text)=>{const n=waNum(phone);return n?`https://wa.me/${n}?text=${encodeURIComponent(text)}`:''};
+function dayEvents(date){const loc=S.events.filter(e=>e.date===date).map(e=>({...e,src:'pems'}));return[...loc,...G.filter(e=>e.date===date)].sort((a,b)=>mins(a.start)-mins(b.start))}
+function freeSlots(date){const st=mins(S.settings.dayStart),en=mins(S.settings.dayEnd);let cur=st;
+ if(date===TODAY()){const n=new Date();cur=Math.max(st,Math.ceil((n.getHours()*60+n.getMinutes())/15)*15)}
+ const out=[];for(const e of dayEvents(date)){const a=mins(e.start),b=mins(e.end||e.start);if(a-cur>=30)out.push([cur,a]);cur=Math.max(cur,b)}
+ if(en-cur>=30)out.push([cur,en]);return out}
+const renDue=r=>r.next&&!['lapsed','paid'].includes(r.status)?daysTo(r.next):null;
+const renTag=r=>{const n=renDue(r);if(r.status==='lapsed')return['lapsed','Lapsed'];if(r.status==='paid')return['g','Paid once'];if(r.status==='pending')return['pending','Pending'];if(n===null)return['check','Add date'];if(n<0)return['overdue',`${-n}d overdue`];if(n<=30)return['soon',n===0?'Today':`In ${n}d`];if(r.status==='check')return['check','Check'];return['','Active']};
+const monthlyCost=r=>{if(['lapsed','paid','pending'].includes(r.status)||!r.amt)return 0;const f={monthly:1,quarterly:1/3,yearly:1/12,once:0}[r.cycle]??0;return toBDT(r.amt,r.cur)*f};
+function md(s){const L=esc(s).split('\n');let o='',inL=false;for(let l of L){l=l.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+ if(/^#{1,4}\s/.test(l)){if(inL){o+='</ul>';inL=false}o+=`<h4>${l.replace(/^#+\s/,'')}</h4>`}
+ else if(/^\s*([-*•]|\d+\.)\s/.test(l)){if(!inL){o+='<ul>';inL=true}o+=`<li>${l.replace(/^\s*([-*•]|\d+\.)\s/,'')}</li>`}
+ else{if(inL){o+='</ul>';inL=false}if(l.trim()&&!/^\|?\s*-{3,}/.test(l))o+=`<p>${l}</p>`}}if(inL)o+='</ul>';return o}
+
+/* ================= connectors ================= */
+async function call(server,tool,input){const mcp=await use('mcp');if(!mcp)throw{code:'unavailable'};const r=await mcp.callTool(server,tool,input);return r&&r.payload!==undefined?r.payload:r}
+function findArr(x,d=0){if(d>5||x==null)return null;
+ if(typeof x==='string'){const t=x.trim();if(t[0]==='{'||t[0]==='['){try{return findArr(JSON.parse(t),d+1)}catch(e){}}return null}
+ if(Array.isArray(x)){if(x.length&&x[0]&&typeof x[0]==='object'&&!(x[0].type==='text'&&'text' in x[0]))return x;for(const i of x){const r=findArr(i&&i.text!==undefined?i.text:i,d+1);if(r)return r}return x.length?null:x}
+ if(typeof x==='object'){for(const k of['result','records','threads','files','meetings','items','events','data','content','structuredContent','rows']){if(k in x){const r=findArr(x[k],d+1);if(r)return r}}for(const v of Object.values(x)){if(v&&typeof v==='object'){const r=findArr(v,d+1);if(r)return r}}}return null}
+function findNum(x,d=0){if(d>5||x==null)return null;if(typeof x==='number')return x;
+ if(typeof x==='string'){const t=x.trim();if(/^-?\d+(\.\d+)?$/.test(t))return Number(t);if(t[0]==='{'||t[0]==='['){try{return findNum(JSON.parse(t),d+1)}catch(e){}}return null}
+ if(Array.isArray(x)){for(const i of x){const r=findNum(i&&i.text!==undefined?i.text:i,d+1);if(r!==null)return r}return null}
+ if(typeof x==='object'){for(const k of['result','count','total','value','content','structuredContent']){if(k in x){const r=findNum(x[k],d+1);if(r!==null)return r}}}return null}
+
+async function gSync(quiet){gState='loading';if(!quiet)render();
+ try{const s=new Date();s.setDate(s.getDate()-1);s.setHours(0,0,0,0);const e2=new Date(s);e2.setDate(e2.getDate()+9);
+  const L=d=>`${iso(d)}T00:00:00`;const p=await call('Google Calendar','list_events',{startTime:L(s),endTime:L(e2),orderBy:'startTime',pageSize:150});
+  const gT=v=>{if(!v)return null;if(typeof v==='object')v=v.dateTime||v.date;const d=v?new Date(v):null;return d&&!isNaN(d)?d:null};
+  G=(findArr(p)||[]).map(ev=>{const a=gT(ev.start||ev.startTime),b=gT(ev.end||ev.endTime);if(!a)return null;
+   return{id:'g'+(ev.id||uid()),title:String(ev.summary||ev.title||'(No title)'),date:iso(a),start:hm(a.getHours()*60+a.getMinutes()),end:b?hm(b.getHours()*60+b.getMinutes()):'',type:'meeting',with:'',link:safeUrl(ev.hangoutLink||ev.meetUrl||ev.googleMeetUrl||''),src:'google'}}).filter(Boolean);
+  gState='ok';S.cache.gcal=G.slice(0,120);S.cache.gcalAt=Date.now();save(true);if(!quiet)toast(`Google Calendar: ${G.length} events`)}catch(err){if(S.cache.gcal&&S.cache.gcal.length){G=S.cache.gcal;gState='cached'}else gState='err';if(!quiet&&!window.__PWA)toast('Could not reach Google Calendar')}render()}
+async function gCreate(o,emails){try{const att=(emails||'').split(',').map(s=>s.trim()).filter(s=>/^[^@\s]+@[^@\s]+$/.test(s)).map(email=>({email}));
+  await call('Google Calendar','create_event',{summary:o.title,startTime:`${o.date}T${o.start}:00`,endTime:`${o.date}T${o.end||o.start}:00`,addGoogleMeetUrl:true,attendees:att,description:'Created from AI Bondhu'});
+  toast('Added to Google Calendar with a Meet link');gSync(true)}catch(e){toast('Saved here, but Google Calendar refused it')}}
+function icsEsc(x){return String(x||'').replace(/\\/g,'\\\\').replace(/[,;]/g,m=>'\\'+m).replace(/\n/g,'\\n')}
+async function icsRemind(title,date,time,note){const dt=date.replace(/-/g,'')+'T'+time.replace(':','')+'00';const now=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+ const al=(t)=>`BEGIN:VALARM\r\nTRIGGER:${t}\r\nACTION:DISPLAY\r\nDESCRIPTION:${icsEsc(title)}\r\nEND:VALARM\r\n`;
+ const body=`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//AI Bondhu//EN\r\nBEGIN:VEVENT\r\nUID:${uid()}@aibondhu\r\nDTSTAMP:${now}\r\nDTSTART:${dt}\r\nDURATION:PT15M\r\nSUMMARY:${icsEsc('AI Bondhu: '+title)}\r\nDESCRIPTION:${icsEsc(note)}\r\n${al('-PT0M')}${al('-P1D')}END:VEVENT\r\nEND:VCALENDAR\r\n`;
+ const dl=await use('downloads');if(dl){await dl.save({filename:'reminder.ics',data:new Blob([body],{type:'text/calendar'})});toast('Open the file to add the alarm to your phone calendar')}}
+async function phoneRemind(title,date,time='09:00',note=''){if(window.__PWA)return icsRemind(title,date,time,note);try{const e=hm(Math.min(mins(time)+15,1439));
+  await call('Google Calendar','create_event',{summary:'AI Bondhu reminder: '+title,startTime:`${date}T${time}:00`,endTime:`${date}T${e}:00`,overrideReminders:[{method:'popup',minutes:0},{method:'popup',minutes:1440}],description:note||'Reminder from AI Bondhu',availability:'AVAILABILITY_FREE'});
+  toast('Phone reminder set (Google Calendar alert)')}catch(e){toast('Could not set the reminder')}}
+async function gmailSync(quiet){try{const p=await call('Gmail','search_threads',{query:'in:inbox is:unread is:important newer_than:7d',pageSize:12,view:'THREAD_VIEW_SUMMARY'});
+  S.cache.gmail=(findArr(p)||[]).slice(0,12).map(th=>{const m=(th.messages||[])[0]||th;return{id:String(th.id||uid()),subject:String(m.subject||'(no subject)').slice(0,140),from:String(m.sender||m.from||'').slice(0,80),snippet:String(m.snippet||'').replace(/&#39;/g,"'").replace(/&amp;/g,'&').slice(0,160),url:safeUrl(th.viewUrl||m.viewUrl)}});
+  S.cache.gmailAt=Date.now();save(true);if(!quiet)toast('Inbox updated')}catch(e){if(!quiet)toast('Could not reach Gmail')}render()}
+async function driveSync(quiet){try{const since=new Date(Date.now()-14*864e5).toISOString().slice(0,19)+'Z';
+  const p=await call('Google Drive','search_files',{query:`modifiedTime > '${since}' and trashed = false`,orderBy:'modifiedTime desc',pageSize:10,excludeContentSnippets:true});
+  S.cache.drive=(findArr(p)||[]).slice(0,10).map(f=>({title:String(f.title||f.name||'Untitled').slice(0,120),type:String(f.mimeType||'').split('.').pop().split('/').pop(),at:String(f.modifiedTime||'').slice(0,10),url:safeUrl(f.url||f.viewUrl||f.webViewLink||f.alternateLink||f.link)}));
+  S.cache.driveAt=Date.now();save(true);if(!quiet)toast('Drive updated')}catch(e){if(!quiet)toast('Could not reach Google Drive')}render()}
+async function meetSync(quiet){try{const since=new Date(Date.now()-14*864e5).toISOString().slice(0,19)+'Z';
+  const p=await call('Fathom – Your Meeting Intelligence Layer','list_meetings',{created_after:since,include_summary:true,include_action_items:true,max_pages:1});
+  const txt=v=>typeof v==='string'?v:v&&(v.markdown_formatted||v.text||v.summary||'')||'';
+  S.cache.meet=(findArr(p)||[]).slice(0,10).map(m=>({id:String(m.recording_id||m.id||uid()),title:String(m.title||m.meeting_title||'Meeting').slice(0,120),at:String(m.created_at||m.recording_start_time||m.scheduled_start_time||'').slice(0,10),url:safeUrl(m.url||m.share_url),summary:txt(m.summary||m.default_summary).slice(0,2500),actions:(m.action_items||[]).map(a=>({t:String(a.description||a.text||a.title||'').slice(0,200),who:String(a.assignee&&(a.assignee.name||a.assignee.email)||'')})).filter(a=>a.t)}));
+  S.cache.meetAt=Date.now();save(true);if(!quiet)toast('Meetings updated')}catch(e){if(!quiet)toast('Could not reach Fathom')}render()}
+let synced=false;function autoSync(){if(synced)return;synced=true;const old=k=>!S.cache[k]||Date.now()-S.cache[k]>30*60e3;
+ gSync(true);if(old('gmailAt'))gmailSync(true)}
+
+/* ================= AI assistant ================= */
+let CHAT=[],busy=false,DICT=null,listening=false;
+function ctx(){const t7=dOff(7);const ev=[];for(let i=0;i<8;i++)dayEvents(dOff(i)).forEach(e=>ev.push({date:e.date,start:e.start,end:e.end,title:e.title,with:e.with,src:e.src}));
+ const mk=monthKey(TODAY());const sum=t=>S.tx.filter(x=>monthKey(x.date)===mk&&x.type===t).reduce((s,x)=>s+toBDT(x.amt,x.cur),0);
+ return JSON.stringify({today:TODAY(),now:hm(new Date().getHours()*60+new Date().getMinutes()),timezone:'Asia/Kuala_Lumpur',owner:S.settings.name+' — Founder & CEO, Abhijan Group Limited',
+  people:S.people.map(p=>({name:p.name,role:p.role,hasWhatsApp:!!p.phone})),
+  open_tasks:openTasks().map(t=>({id:t.id,title:t.title,owner:person(t.owner).name,due:t.due,status:STAT[t.status],prio:t.prio,area:t.area,note:t.note})),
+  done_last_7_days:S.tasks.filter(t=>t.status==='done'&&t.doneAt&&daysTo(t.doneAt)>=-7).map(t=>t.title),
+  my_personal_money_bdt:{net_position:Math.round(netBDT()),this_month_in:Math.round(sum('in')),this_month_out:Math.round(sum('out')),accounts:S.accounts.map(a=>({name:a.name,balance:Math.round(accBal(a)),cur:a.cur})),expected:S.expected.filter(e=>e.status==='expected').map(e=>({from:e.from,amt:e.amt,cur:e.cur,date:e.date,prob:e.prob}))},
+  schedule_next_7_days:ev,renewals:S.renewals.map(r=>({name:r.name,amt:r.amt,cur:r.cur,next:r.next,cycle:r.cycle,status:r.status,kind:r.kind})),
+  trips:S.trips,goals:S.goals.map(g=>({title:g.title,progress:g.progress,due:g.due})),notes:S.notes.slice(-12).map(n=>({title:n.title,body:n.body.slice(0,300),tag:n.tag})),
+  unread_important_email:(S.cache.gmail||[]).map(g=>({subject:g.subject,from:g.from})),recent_meetings:(S.cache.meet||[]).map(m=>({title:m.title,at:m.at,actions:m.actions}))}).slice(0,60000)}
+const SYS=()=>`You are AI Bondhu (এআই বন্ধু), the personal executive assistant inside ${S.settings.name}'s own Personal Executive Management System. Reply in the language he writes in — Bangla when he writes Bangla (Bangla script), English otherwise. Be direct and practical, like a sharp chief of staff. Use the DATA below; never invent figures. When he asks you to record, add, assign, schedule or remind something, call the matching tool (you may call several), then confirm briefly what you did. Dates: resolve words like "kal/কাল" (tomorrow), "porshu/পরশু" (day after) from today's date; times are Malaysia time. When asked for a report, brief, plan or list, write it in clean Markdown with short headings and bullet points. Money: BDT is ৳, MYR is RM. The money in DATA (my_personal_money_bdt, accounts, expected) is HIS OWN PERSONAL money — his own bank accounts and wallets — never the company's. He can also ask about Abhijan Group's Odoo ERP: use the odoo_read tool (read-only) for that, and keep company figures clearly separate from his personal money; never add them together or record them as his.`;
+const TOOLS=[
+ {name:'add_task',description:'Create a task or delegate it to a team member',inputSchema:{type:'object',properties:{title:{type:'string'},owner_name:{type:'string',description:'Team member name, or "me"'},due:{type:'string',description:'YYYY-MM-DD'},prio:{type:'string',enum:['high','med','low']},area:{type:'string'},note:{type:'string'}},required:['title']},
+  execute:i=>{const o=matchPerson(i.owner_name);const t={id:uid(),title:String(i.title),owner:o,due:i.due||'',prio:['high','med','low'].includes(i.prio)?i.prio:'med',status:'todo',area:i.area||'Abhijan Group',note:i.note||'',created:TODAY()};S.tasks.push(t);save();return{ok:true,id:t.id,owner:person(o).name}}},
+ {name:'update_task',description:'Change a task (status, due date, owner, priority). Use the id from DATA.open_tasks',inputSchema:{type:'object',properties:{id:{type:'string'},status:{type:'string',enum:['todo','doing','wait','done']},due:{type:'string'},owner_name:{type:'string'},prio:{type:'string',enum:['high','med','low']}},required:['id']},
+  execute:i=>{const t=S.tasks.find(x=>x.id===i.id);if(!t)throw new Error('No task with that id');if(i.status){t.status=i.status;if(i.status==='done')t.doneAt=TODAY()}if(i.due)t.due=i.due;if(i.owner_name)t.owner=matchPerson(i.owner_name);if(i.prio)t.prio=i.prio;save();return{ok:true}}},
+ {name:'add_note',description:'Save a note, meeting note, decision, idea or a report',inputSchema:{type:'object',properties:{title:{type:'string'},body:{type:'string'},tag:{type:'string',enum:['Meeting','Decision','Idea','Personal','Report']}},required:['title','body']},
+  execute:i=>{S.notes.push({id:uid(),title:String(i.title),body:String(i.body),tag:i.tag||'Idea',pin:false,date:TODAY()});save();return{ok:true}}},
+ {name:'add_event',description:'Put a meeting or time block on the schedule; optionally also on Google Calendar with a Google Meet link',inputSchema:{type:'object',properties:{title:{type:'string'},date:{type:'string'},start:{type:'string',description:'HH:MM 24h'},end:{type:'string'},with:{type:'string'},type:{type:'string',enum:['meeting','work','personal']},google_meet:{type:'boolean'},invite_emails:{type:'string'}},required:['title','date','start']},
+  execute:async i=>{const e={id:uid(),title:String(i.title),date:i.date,start:i.start,end:i.end||hm(Math.min(mins(i.start)+60,1439)),type:i.type||'meeting',with:i.with||'',link:''};S.events.push(e);save();if(i.google_meet)await gCreate(e,i.invite_emails||'');return{ok:true}}},
+ {name:'add_money',description:'Record money in or out of one of his accounts',inputSchema:{type:'object',properties:{type:{type:'string',enum:['in','out']},amt:{type:'number'},cur:{type:'string',enum:['BDT','MYR','USD']},cat:{type:'string'},note:{type:'string'},date:{type:'string'},account_name:{type:'string'}},required:['type','amt']},
+  execute:i=>{const cur=i.cur||'BDT';const a=S.accounts.find(x=>i.account_name&&x.name.toLowerCase().includes(String(i.account_name).toLowerCase()))||S.accounts.find(x=>x.cur===cur)||S.accounts[0];S.tx.push({id:uid(),date:i.date||TODAY(),type:i.type,amt:Number(i.amt)||0,cur,acc:a?a.id:'',cat:i.cat||'Other',note:i.note||''});save();return{ok:true,account:a?a.name:'none'}}},
+ {name:'add_renewal',description:'Track a subscription, bill, licence or document expiry',inputSchema:{type:'object',properties:{name:{type:'string'},amt:{type:'number'},cur:{type:'string'},next:{type:'string',description:'Next renewal or expiry date'},cycle:{type:'string',enum:['monthly','quarterly','yearly','once']},kind:{type:'string',enum:['sub','bill','doc']}},required:['name']},
+  execute:i=>{S.renewals.push({id:uid(),name:String(i.name),prov:'',amt:Number(i.amt)||0,cur:i.cur||'BDT',next:i.next||'',cycle:i.cycle||'yearly',status:i.next?'active':'check',kind:i.kind||'sub',note:''});save();return{ok:true}}},
+ {name:'add_trip',description:'Plan a trip',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'},depart:{type:'string'},ret:{type:'string'},purpose:{type:'string'},checklist:{type:'array',items:{type:'string'}}},required:['to','depart']},
+  execute:i=>{S.trips.push({id:uid(),from:i.from||'Kuala Lumpur',to:String(i.to),depart:i.depart,ret:i.ret||'',purpose:i.purpose||'',flight:'',stay:'',checklist:(i.checklist||[]).map(t=>({t:String(t),d:false}))});save();return{ok:true}}},
+ {name:'odoo_read',description:'Read-only lookup in the Abhijan Group Odoo ERP (company data: CRM leads crm.lead, contacts res.partner, invoices account.move, payments account.payment, employees hr.employee, projects, etc.). Use only when he asks about the company. Company money is NOT his personal money.',inputSchema:{type:'object',properties:{model:{type:'string',description:'Technical model, e.g. crm.lead'},domain:{type:'array',items:{type:'array'},description:'Odoo domain triples'},fields:{type:'array',items:{type:'string'}},limit:{type:'number'},count_only:{type:'boolean'}},required:['model']},
+  execute:async i=>{const args={model:String(i.model),domain:Array.isArray(i.domain)?i.domain:[]};const run=(tool,a)=>call('AnythingMCP','anythingmcp_run_write_tool',{tool,arguments:a});
+   if(i.count_only)return{count:findNum(await run('odoo_search_count',args))};
+   return(findArr(await run('odoo_search_read',{...args,fields:Array.isArray(i.fields)&&i.fields.length?i.fields:['display_name'],limit:Math.min(Number(i.limit)||20,50)}))||[]).slice(0,50)}},
+ {name:'add_person',description:'Add a team member',inputSchema:{type:'object',properties:{name:{type:'string'},role:{type:'string'},phone:{type:'string'},email:{type:'string'}},required:['name']},
+  execute:i=>{S.people.push({id:uid(),name:String(i.name),role:i.role||'',phone:i.phone||'',email:i.email||''});save();return{ok:true}}}];
+function matchPerson(n){if(!n)return'me';const s=String(n).toLowerCase().trim();if(['me','i','myself','আমি','আমার','নিজে'].includes(s))return'me';
+ const p=S.people.find(p=>p.name.toLowerCase()===s)||S.people.find(p=>p.name.toLowerCase().split(/\s+/).some(w=>w.length>2&&s.includes(w)))||S.people.find(p=>p.name.toLowerCase().includes(s));return p?p.id:'me'}
+async function ask(text){text=String(text||'').trim();if(!text||busy)return;if(window.__PWA){window.open(CLAUDE_URL,'_blank');return}const sample=await use('sample');
+ if(!sample){toast('The AI assistant needs the Claude app or claude.ai');return}
+ busy=true;CHAT.push({role:'user',content:text});CHAT.push({role:'assistant',content:'',live:true});if(route()!=='ai')location.hash='#ai';else render();
+ const msgs=CHAT.filter(m=>!m.live).map(m=>({role:m.role,content:m.content}));msgs[msgs.length-1]={role:'user',content:`${SYS()}\n\nDATA (live from AI Bondhu):\n${ctx()}\n\nMESSAGE:\n${text}`};
+ const last=CHAT[CHAT.length-1];
+ try{const r=await sample(msgs,{tools:TOOLS,cache:false,modelTier:'default',onText:({text})=>{last.content=text;const b=document.getElementById('live');if(b){b.innerHTML=md(text);b.scrollIntoView({block:'end'})}}});
+  last.content=(r&&r.text)||last.content||'Done.'}catch(e){last.content=e&&e.code==='rate_limited'?'I am being rate limited — please try again in a minute.':e&&e.code==='not_granted'?'The assistant was not allowed to run. Allow it when the app asks, then try again.':'Something went wrong. Please try again.'}
+ delete last.live;busy=false;render()}
+async function makeBrief(){if(window.__PWA){window.open(CLAUDE_URL,'_blank');return}const sample=await use('sample');if(!sample){toast('The AI brief needs the Claude app or claude.ai');return}
+ S.brief={text:'',at:Date.now(),loading:true};render();
+ try{const r=await sample(`${SYS()}\n\nDATA:\n${ctx()}\n\nWrite today's morning brief in Bangla (Bangla script). Sections: আজকের শিডিউল, সবচেয়ে জরুরি ৩টা কাজ, লেট বা ঝুঁকিতে থাকা কাজ (with owner), টাকা ও অনুমোদন, রিনিউয়াল ও ডেডলাইন (next 10 days), এক লাইনের পরামর্শ. Keep it under 220 words, bullets, no preamble.`,{cache:false,modelTier:'default',onText:({text})=>{S.brief.text=text;const b=document.getElementById('briefTxt');if(b)b.innerHTML=md(text)}});
+  S.brief={text:r.text||S.brief.text,at:Date.now(),src:'app'};save(true)}catch(e){S.brief={text:'Could not write the brief right now. Try again in a minute.',at:Date.now()}}render()}
+
+/* ================= PDF ================= */
+const loadJs=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+async function pdfFrom(html,filename){const dl=await use('downloads');if(!dl){toast('Downloads are not available here');return}
+ toast('Preparing PDF…');try{await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const hold=document.getElementById('repHold');hold.innerHTML=`<div class="rep">${html}</div>`;
+  const c=await window.html2canvas(hold.firstChild,{scale:2,backgroundColor:'#ffffff'});hold.innerHTML='';
+  const pdf=new window.jspdf.jsPDF('p','mm','a4');const W=210,H=297,ih=c.height*W/c.width;let y=0;
+  const img=c.toDataURL('image/jpeg',.92);while(y<ih){if(y>0)pdf.addPage();pdf.addImage(img,'JPEG',0,-y,W,ih);y+=H}
+  await dl.save({filename,data:pdf.output('blob')});toast('PDF ready')}catch(e){toast('PDF could not be made: '+(e&&e.code||'try again'))}}
+
+/* ================= shell ================= */
+function shell(r){document.getElementById('nav').innerHTML=ROUTES.map(([k,l])=>`<a href="#${k}" class="${k===r?'on':''} ${k==='ai'?'ai':''}">${svgI(k)}${l}</a>`).join('');
+ const inMore=!['home','tasks','ai','calendar'].includes(r);
+ document.getElementById('tabs').innerHTML=[['home','Home'],['tasks','Tasks'],['ai','Ask AI'],['calendar','Schedule'],['more','More']].map(([k,l])=>k==='ai'?`<a href="#ai" class="mid ${r==='ai'?'on':''}"><span>${svgI('ai')}</span>${l}</a>`:`<a href="#${k}" class="${(k===r||(k==='more'&&inMore))?'on':''}">${svgI(k)}${l}</a>`).join('');
+ document.getElementById('fab').style.display=r==='ai'?'none':''}
+const route=()=>{const h=(location.hash||'#home').slice(1);return ROUTES.some(r=>r[0]===h)||h==='more'?h:'home'};
+const M=document.getElementById('main');
+function head(t,sub,btn=''){return`<div class="top"><div style="flex:1 1 260px"><h1>${t}</h1>${sub?`<p>${sub}</p>`:''}</div>${btn}</div>`+(S.sample?`<div class="banner"><span>Tasks, money and team here are sample data. Renewals are real — found in your Gmail. </span><button class="btn sm ghost" data-a="clear">Start fresh (keep renewals)</button></div>`:'')}
+const taskActs=t=>{const p=person(t.owner);const msg=`Assalamu Alaikum ${p.name.split(' ').slice(-1)[0]},\nTask: ${t.title}${t.due?`\nDeadline: ${fmtD(t.due)}`:''}${t.note?`\nNote: ${t.note}`:''}\n— ${S.settings.name}, Abhijan Group Limited`;const wl=t.owner!=='me'&&p.phone?waLink(p.phone,msg):'';
+ return`<div class="ta">${wl?`<a class="wa" href="${esc(wl)}" target="_blank" rel="noopener">WhatsApp</a>`:t.owner!=='me'?`<button data-edit="person:${t.owner}">Add WhatsApp no.</button>`:''}${t.due?`<button data-rem="${t.id}">Remind on phone</button>`:''}</div>`};
+const taskRow=t=>{const p=person(t.owner);return`<div class="row"><button class="chk ${t.status==='done'?'on':''}" data-done="${t.id}" aria-label="Mark done">${t.status==='done'?'✓':''}</button><div class="t clk" data-edit="task:${t.id}"><b>${esc(t.title)}</b><small>${t.owner==='me'?'You':'→ '+esc(p.name)} · ${esc(t.area||'')} ${t.due?'· '+dueTxt(t):''}</small></div><span class="tag ${t.prio}">${t.prio==='high'?'High':t.prio==='med'?'Medium':'Low'}</span></div>`};
+const ago=ts=>{if(!ts)return'never';const m=Math.round((Date.now()-ts)/60e3);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+
+/* ================= Day ring ================= */
+function ring(date){const ev=dayEvents(date);const cx=120,cy=120,R=96;
+ const pt=(m,r)=>{const a=(m/1440)*2*Math.PI-Math.PI/2;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]};
+ const arc=(a,b,r)=>{const[x1,y1]=pt(a,r),[x2,y2]=pt(b,r);return`M${x1.toFixed(1)} ${y1.toFixed(1)}A${r} ${r} 0 ${b-a>720?1:0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`};
+ const st=mins(S.settings.dayStart),en=mins(S.settings.dayEnd);
+ let s=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="16"/><path d="${arc(st,en,R)}" fill="none" stroke="rgba(95,224,214,.28)" stroke-width="16" stroke-linecap="round"/>`;
+ for(const e of ev){const a=mins(e.start),b=Math.max(a+15,mins(e.end||e.start));s+=`<path d="${arc(a,b,R)}" fill="none" stroke="${e.type==='personal'?'#FFD58A':'#5FE0D6'}" stroke-width="16"/>`}
+ for(let h=0;h<24;h+=3){const[x,y]=pt(h*60,R-24);s+=`<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" fill="rgba(233,250,248,.6)">${h}</text>`}
+ if(date===TODAY()){const n=new Date();const m=n.getHours()*60+n.getMinutes();const[x,y]=pt(m,R+2);s+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="5" fill="#fff"/>`}
+ const fr=freeSlots(date).reduce((a,[x,y])=>a+y-x,0);
+ s+=`<circle cx="${cx}" cy="${cy}" r="50" fill="rgba(4,31,78,.55)"/><text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">${(fr/60).toFixed(1)}h</text><text x="${cx}" y="${cy+16}" text-anchor="middle" font-size="12" fill="#B5E3E0">free today</text>`;
+ return`<svg class="ring" viewBox="0 0 240 240" role="img" aria-label="Today's schedule ring">${s}</svg>`}
+
+/* ================= views ================= */
+const V={};
+V.home=()=>{const now=new Date();const h=now.getHours();const greet=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+ const ot=openTasks();const over=ot.filter(t=>t.due&&daysTo(t.due)<0);const mine=ot.filter(t=>t.owner==='me');const deleg=ot.filter(t=>t.owner!=='me');
+ const ev=dayEvents(TODAY());const nextE=ev.find(e=>mins(e.end||e.start)>h*60+now.getMinutes());
+ const mk=monthKey(TODAY());const mi=S.tx.filter(t=>monthKey(t.date)===mk&&t.type==='in').reduce((s,t)=>s+toBDT(t.amt,t.cur),0);
+ const mo=S.tx.filter(t=>monthKey(t.date)===mk&&t.type==='out').reduce((s,t)=>s+toBDT(t.amt,t.cur),0);
+ const exp=S.expected.filter(e=>e.status==='expected');const expW=exp.reduce((s,e)=>s+toBDT(e.amt,e.cur)*e.prob/100,0);
+ const ren=S.renewals.filter(r=>{const n=renDue(r);return(n!==null&&n<=30)||r.status==='check'&&!r.next}).sort((a,b)=>(a.next||'9').localeCompare(b.next||'9')).slice(0,6);
+ const byP={};deleg.forEach(t=>{byP[t.owner]=(byP[t.owner]||0)+1});const maxP=Math.max(1,...Object.values(byP));
+ const focus=mine.slice().sort((a,b)=>prioN(a.prio)-prioN(b.prio)||(a.due||'9').localeCompare(b.due||'9')).slice(0,5);
+ const trip=S.trips.filter(t=>t.depart>=TODAY()||(t.ret&&t.ret>=TODAY())).sort((a,b)=>a.depart.localeCompare(b.depart))[0];
+ return head(`You are the CEO, ${esc(S.settings.name)}`,now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+`
+ <div class="grid">
+  <section class="card hero c12"><div>
+   <h2>${ev.length} on your schedule · ${mine.length} tasks are yours · ${over.length} overdue</h2>
+   <p class="sub">${nextE?`Next: <b>${esc(nextE.title)}</b> at ${esc(nextE.start)}`:'Nothing else scheduled today — good time for deep work.'}</p>
+   <div class="chips">${freeSlots(TODAY()).slice(0,4).map(([a,b])=>`<span class="chip">Free ${hm(a)}–${hm(b)}</span>`).join('')||'<span class="chip">Day is full</span>'}</div>
+   <div class="acts2"><a class="btn" href="#ai">${svgI('ai')}Ask AI Bondhu</a>${DICT?`<button class="btn glass" data-a="speak">${svgI('mic')}Speak a task</button>`:''}<button class="btn glass" data-a="brief">${S.brief&&S.brief.loading?'Writing brief…':'Morning brief'}</button></div>
+  </div>${ring(TODAY())}</section>
+  ${S.brief&&(S.brief.text||S.brief.loading)?`<section class="card c12"><h2>Morning brief<span class="sp"></span><span class="tag">${S.brief.src==='scheduled'?'Auto, 8 am':'Written'} ${ago(S.brief.at)}</span><button class="btn sm ghost" data-a="brief">Refresh</button><button class="btn sm ghost" data-a="briefpdf">PDF</button></h2><div class="brief" id="briefTxt">${md(S.brief.text||'Writing…')}</div></section>`:''}
+  ${kpiCards(mi,mo,exp,ot,deleg,over)}
+  <section class="card c7"><h2>Your focus list<span class="sp"></span><a class="btn sm ghost" href="#tasks">All tasks</a></h2><div class="list">${focus.map(taskRow).join('')||'<div class="empty">Nothing on your plate. Delegate or add a task with +.</div>'}</div></section>
+  <section class="card c5"><h2>Today's timeline<span class="sp"></span><a class="btn sm ghost" href="#calendar">Schedule</a></h2><div class="list">${ev.map(e=>`<div class="row"><span class="tm">${esc(e.start)}</span><div class="t"><b>${esc(e.title)}</b><small>${esc(e.end?e.start+'–'+e.end:'')}${e.with?' · '+esc(e.with):''}</small></div>${e.src==='google'?'<span class="tag g">Google</span>':''}</div>`).join('')||'<div class="empty">No events today.</div>'}</div></section>
+  <section class="card c6"><h2>Renewals & deadlines<span class="sp"></span><a class="btn sm ghost" href="#renewals">All</a></h2><div class="list">${ren.map(r=>{const[c,l]=renTag(r);return`<div class="row clk" data-edit="renewal:${r.id}"><div class="t"><b>${esc(r.name)}</b><small>${r.next?fmtD(r.next):'No date yet'} · ${esc(r.prov||r.kind)}</small></div>${r.amt?`<span class="amt">${money(r.amt,r.cur)}</span>`:''}<span class="tag ${c}">${l}</span></div>`}).join('')||'<div class="empty">Nothing due in the next 30 days.</div>'}</div></section>
+  <section class="card c6"><h2>Who's doing what</h2>${Object.keys(byP).length?Object.entries(byP).sort((a,b)=>b[1]-a[1]).map(([id,n])=>{const p=person(id);const od2=deleg.filter(t=>t.owner===id&&t.due&&daysTo(t.due)<0).length;return`<div class="row"><div class="av">${esc(ini(p.name))}</div><div class="t"><b>${esc(p.name)}</b><div class="bar"><i style="width:${n/maxP*100}%"></i></div></div><span class="amt">${n}${od2?` <span class="od">· ${od2} late</span>`:''}</span></div>`}).join(''):'<div class="empty">No delegated work yet.</div>'}</section>
+  <section class="card c6"><h2>Important unread email<span class="sp"></span><button class="btn sm ghost" data-a="gmail">Refresh</button></h2><div class="list">${(S.cache.gmail||[]).slice(0,5).map(g=>`<div class="row"><div class="t"><b>${esc(g.subject)}</b><small>${esc(g.from)}</small></div><button class="btn sm ghost" data-mailtask="${esc(g.id)}">Task</button></div>`).join('')||`<div class="empty">${S.cache.gmailAt?'Inbox zero for important mail.':'Tap Refresh to read your Gmail.'}</div>`}</div></section>
+  <section class="card c6"><h2>Cash flow · last 6 months<span class="sp"></span><span class="tag">BDT</span></h2><div class="fig" id="cf"></div><div style="display:flex;gap:16px;font-size:13px;color:var(--mut);margin-top:8px"><span><b class="up">■</b> Money in</span><span><b style="color:var(--outc)">■</b> Money out</span></div></section>
+  <section class="card c6"><h2>Next trip<span class="sp"></span><a class="btn sm ghost" href="#travel">Travel</a></h2>${trip?`<div class="kpi"><span class="v" style="font-size:22px">${esc(trip.from)} → ${esc(trip.to)}</span><span class="d">${fmtD(trip.depart)}${trip.ret?' – '+fmtD(trip.ret):''} · ${daysTo(trip.depart)>0?'in '+daysTo(trip.depart)+' days':'on now'}</span></div><p style="margin:10px 0;color:var(--mut);font-size:14px">${esc(trip.purpose)}</p><div class="bar"><i style="width:${trip.checklist.length?trip.checklist.filter(c=>c.d).length/trip.checklist.length*100:0}%"></i></div><small style="color:var(--mut)">${trip.checklist.filter(c=>c.d).length}/${trip.checklist.length} checklist done</small>`:'<div class="empty">No trip planned.</div>'}</section>
+ </div>`};
+function series(fn,n){const a=[];for(let i=n-1;i>=0;i--)a.push(fn(dOff(-i)));return a}
+function spark(vals,col,id){const n=vals.length,mx=Math.max(...vals),mn=Math.min(...vals),rg=mx-mn||1;const pts=vals.map((v,i)=>[(i/(n-1||1))*100,30-((v-mn)/rg)*26-2]);
+ const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+p[1].toFixed(2)).join('');const last=pts[pts.length-1];
+ return`<svg class="spk" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs><path d="${d}L100 32L0 32Z" fill="url(#${id})"/><path class="ln" d="${d}" style="stroke:${col}"/><circle cx="${last[0]}" cy="${last[1]}" r="1.6" style="fill:${col}"/></svg>`}
+const delta=(now,prev,goodUp=true)=>{if(!prev&&!now)return'<span class="dl flat">—</span>';if(!prev)return`<span class="dl ${goodUp?'pos':'neg'}">▲ new</span>`;const p=Math.round((now-prev)/Math.abs(prev)*100);if(p===0)return'<span class="dl flat">0%</span>';const up=p>0;return`<span class="dl ${up===goodUp?'pos':'neg'}">${up?'▲':'▼'} ${Math.abs(p)}%</span>`};
+function kpiCards(mi,mo,exp,ot,deleg,over){
+ const net=netBDT();const txAfter=d=>S.tx.filter(t=>t.date>d).reduce((s,t)=>s+(t.type==='in'?1:-1)*toBDT(t.amt,t.cur),0);
+ const bal=series(d=>net-txAfter(d),30);const bal30=bal[0];
+ const ms=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);ms.push(iso(d).slice(0,7))}
+ const mon=ms.map(m=>{const f=t=>S.tx.filter(x=>monthKey(x.date)===m&&x.type===t).reduce((s,x)=>s+toBDT(x.amt,x.cur),0);return[f('in'),f('out')]});const mxm=Math.max(1,...mon.flat());
+ const prevOut=mon[4][1],prevIn=mon[4][0];
+ const cum=[];let acc=0;for(let i=0;i<=60;i+=4){acc=S.expected.filter(e=>e.status==='expected'&&daysTo(e.date)<=i).reduce((s,e)=>s+toBDT(e.amt,e.cur)*e.prob/100,0);cum.push(acc)}
+ const expW=cum[cum.length-1];const next=exp.slice().sort((a,b)=>a.date.localeCompare(b.date))[0];
+ const openOn=d=>S.tasks.filter(t=>(t.created||'0')<=d&&!(t.status==='done'&&(t.doneAt||'0')<=d)).length;const os=series(openOn,14);
+ const noMoney=!S.accounts.length;
+ return`<div class="card c3 kc"><div class="top2"><span class="l">My money</span>${noMoney?'':delta(net,bal30)}</div><span class="v">${noMoney?'—':money(net)}</span>${spark(bal,'#0DA59E','gBal')}<span class="d">${noMoney?'<a href="#money">Add your bank accounts</a>':'Last 30 days · '+S.accounts.length+(S.accounts.length===1?' account':' accounts')}</span></div>
+ <div class="card c3 kc"><div class="top2"><span class="l">This month</span>${delta(mo,prevOut,false)}</div><span class="v"><span class="up">${money(mi)}</span></span>
+  <div class="mb">${mon.map(([a,b])=>`<div class="g"><i class="in" style="height:${a/mxm*100}%"></i><i class="out" style="height:${b/mxm*100}%"></i></div>`).join('')}</div>
+  <div class="ft">${ms.map(m=>`<span>${new Date(m+'-01T00:00').toLocaleDateString('en-GB',{month:'short'})}</span>`).join('')}</div><span class="d">Out <b class="down">${money(mo)}</b> · net ${money(mi-mo)}</span></div>
+ <div class="card c3 kc"><div class="top2"><span class="l">Coming to me</span><span class="dl flat">60 days</span></div><span class="v">${money(expW)}</span>${spark(cum,'#3B82F6','gExp')}<span class="d">${next?'Next: '+esc(next.from).slice(0,28)+' · '+fmtD(next.date):exp.length+' incoming items'}</span></div>
+ <div class="card c3 kc"><div class="top2"><span class="l">Open tasks</span>${delta(os[13],os[6],false)}</div><span class="v">${ot.length}</span>${spark(os,'#F2A33A','gTask')}<span class="d">${deleg.length} delegated · <span class="${over.length?'od':''}">${over.length} overdue</span></span></div>`}
+function drawCF(){const s0=document.getElementById('cf');if(!s0)return;const draw=()=>{const W=s0.clientWidth,H=s0.clientHeight;if(!W)return;
+ const ms=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);ms.push(iso(d).slice(0,7))}
+ const data=ms.map(m=>{const f=t=>S.tx.filter(x=>monthKey(x.date)===m&&x.type===t).reduce((s,x)=>s+toBDT(x.amt,x.cur),0);return[m,f('in'),f('out')]});
+ const mx=Math.max(1,...data.flatMap(d=>[d[1],d[2]]));const pl=W<520?8:52,ch=H-36,gw=(W-pl)/6,bw=Math.min(22,gw/3.2);
+ let o='';for(let i=0;i<=3;i++){const y=10+ch-ch*i/3;o+=`<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" style="stroke:var(--line)"/>`;if(W>=520)o+=`<text x="${pl-8}" y="${y+4}" font-size="11" text-anchor="end" style="fill:var(--mut)">${Math.round(mx*i/3/1000)}k</text>`}
+ data.forEach(([m,a,b],i)=>{const x=pl+gw*i+gw/2;const ha=ch*a/mx,hb=ch*b/mx;
+  o+=`<rect x="${x-bw-2}" y="${10+ch-ha}" width="${bw}" height="${ha}" rx="4" style="fill:var(--teal)"/><rect x="${x+2}" y="${10+ch-hb}" width="${bw}" height="${hb}" rx="4" style="fill:var(--outc)"/><text x="${x}" y="${H-6}" font-size="11" text-anchor="middle" style="fill:var(--mut)">${new Date(m+'-01T00:00').toLocaleDateString('en-GB',{month:'short'})}</text>`});
+ s0.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${o}</svg>`};if(window._ro)window._ro.disconnect();window._ro=new ResizeObserver(draw);window._ro.observe(s0)}
+
+V.ai=()=>window.__PWA?head('Ask AI Bondhu','The AI assistant runs inside Claude, on your Claude Pro plan.')+`<div class="card" style="max-width:560px"><p style="margin:0 0 14px">Tap below to open AI Bondhu in Claude. Everything you add there shows up here too — same data.</p><a class="btn" href="${CLAUDE_URL}" target="_blank" rel="noopener">${svgI('ai')}Open AI Bondhu in Claude</a>${S.brief&&S.brief.text?`<h2 style="margin:22px 0 8px;font-size:17px">Latest brief</h2><div class="brief">${md(S.brief.text)}</div>`:''}</div>`:`<div class="top"><div style="flex:1 1 260px"><h1>Ask AI Bondhu</h1><p>Your assistant — বাংলায় বা English-এ বলুন। It can add tasks, delegate, book meetings, record money, write reports and plans.</p></div>${CHAT.length?'<button class="btn line" data-a="newchat">New chat</button>':''}</div>
+ ${CHAT.length?'':`<div class="sugg">${['আজকের ব্রিফ তৈরি কর','এই সপ্তাহের CEO রিপোর্ট বানাও','কোন কোন কাজ লেট হচ্ছে আর কার কাছে?','কাল সকাল ১১টায় মারুফ আর জোহিরের সাথে Google Meet রাখো','এই মাসে আমার সবচেয়ে বেশি খরচ কোথায়?','ডিসেম্বরে কোন কোন সাবস্ক্রিপশন রিনিউ হবে?','Plan my Dhaka trip: agenda, meetings and checklist'].map(s=>`<button data-sugg="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
+ <div class="chat">${CHAT.map((m,i)=>m.role==='user'?`<div class="msg u">${esc(m.content)}</div>`:`<div class="msg a"><div ${m.live?'id="live"':''}>${m.content?md(m.content):'<span style="color:var(--mut)">Thinking…</span>'}</div>${!m.live&&m.content.length>200?`<div class="ma"><button class="btn sm ghost" data-savemsg="${i}">Save as note</button><button class="btn sm ghost" data-pdfmsg="${i}">PDF</button><button class="btn sm ghost" data-copymsg="${i}">Copy</button></div>`:''}</div>`).join('')}</div>
+ <form class="compose" id="aiForm"><textarea id="aiIn" rows="1" placeholder="যেমন: জোহিরকে বৃহস্পতিবারের মধ্যে Moldova-র ডকুমেন্ট জমা দিতে বলো" aria-label="Message">${esc(window._draft||'')}</textarea>${DICT?`<button type="button" class="mic ${listening?'on':''}" id="micBtn" aria-label="Speak">${svgI('mic')}</button>`:''}<button class="btn send" type="submit" aria-label="Send" ${busy?'disabled':''}>${svgI('send')}</button></form>`;
+
+let tf='all';
+V.tasks=()=>{const f={all:()=>true,mine:t=>t.owner==='me',deleg:t=>t.owner!=='me',over:t=>t.status!=='done'&&t.due&&daysTo(t.due)<0}[tf];
+ const ts=S.tasks.filter(f).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
+ return head('Tasks & delegation','Who does what, by when — and what is still on you.',`<button class="btn" data-new="task">+ New task</button>`)+
+ `<div class="seg">${[['all','Everything'],['mine','Mine'],['deleg','Delegated'],['over','Overdue']].map(([k,l])=>`<button data-tf="${k}" class="${tf===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="cols">${Object.entries(STAT).map(([k,l])=>{const c=ts.filter(t=>t.status===k);return`<div class="col"><h3>${l}<span class="tag">${c.length}</span></h3>${c.map(t=>{const p=person(t.owner);return`<div class="tc" data-edit="task:${t.id}" role="button" tabindex="0"><b>${esc(t.title)}</b><span class="m"><span class="tag ${t.prio}">${t.prio==='high'?'High':t.prio==='med'?'Med':'Low'}</span><span class="av" style="width:24px;height:24px;font-size:10px">${esc(ini(p.name))}</span>${esc(p.name)} ${t.due?'· '+dueTxt(t):''}</span>${t.note?`<span class="m" style="margin-top:6px">${esc(t.note)}</span>`:''}${k!=='done'?taskActs(t):''}</div>`}).join('')||'<div class="empty">Empty</div>'}</div>`}).join('')}</div>`};
+
+let mt='overview';
+V.money=()=>{const mk=monthKey(TODAY());const outs=S.tx.filter(t=>monthKey(t.date)===mk&&t.type==='out');
+ const byC={};outs.forEach(t=>{byC[t.cat]=(byC[t.cat]||0)+toBDT(t.amt,t.cur)});const mxC=Math.max(1,...Object.values(byC));
+ const tabs=`<div class="seg">${[['overview','Overview'],['tx','Transactions'],['expected','Coming to me'],['accounts','My accounts']].map(([k,l])=>`<button data-mt="${k}" class="${mt===k?'on':''}">${l}</button>`).join('')}</div>`;
+ let body='';
+ if(mt==='overview')body=`<div class="grid">${S.accounts.map(a=>`<div class="card c3 kpi clk" data-edit="account:${a.id}"><span class="l">${esc(a.name)}</span><span class="v">${money(accBal(a),a.cur)}</span><span class="d">${a.cur!=='BDT'?'≈ '+money(toBDT(accBal(a),a.cur)):'BDT'}</span></div>`).join('')||'<div class="card c12" style="text-align:center;padding:28px"><b style="font-size:18px">Add your own bank accounts</b><p style="color:var(--mut);margin:6px 0 14px">For example Maybank, DBBL, bKash, cash in hand — with today\'s balance. Then record money in and out.</p><button class="btn" data-new="account">+ Add my first account</button></div>'}
+  <section class="card c6"><h2>Where money went this month</h2>${Object.entries(byC).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="row"><div class="t"><b>${esc(c)}</b><div class="bar"><i style="width:${v/mxC*100}%"></i></div></div><span class="amt">${money(v)}</span></div>`).join('')||'<div class="empty">No spending yet this month.</div>'}</section>
+  <section class="card c6"><h2>Recent</h2><div class="list">${S.tx.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6).map(txRow).join('')||'<div class="empty">No transactions yet.</div>'}</div></section></div>`;
+ if(mt==='tx')body=`<div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Details</th><th>Category</th><th>Account</th><th class="n">Amount</th></tr></thead><tbody>${S.tx.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t=>`<tr data-edit="tx:${t.id}" class="clk"><td>${fmtD(t.date)}</td><td>${esc(t.note)}</td><td>${esc(t.cat)}</td><td>${esc((S.accounts.find(a=>a.id===t.acc)||{}).name||'')}</td><td class="n ${t.type==='in'?'up':'down'}">${t.type==='in'?'+':'−'}${money(t.amt,t.cur)}</td></tr>`).join('')}</tbody></table></div></div>`;
+ if(mt==='expected')body=`<div class="card"><div class="list">${S.expected.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>`<div class="row"><div class="t clk" data-edit="expected:${e.id}"><b>${esc(e.from)}</b><small>${fmtD(e.date)} · ${e.prob}% likely · ${e.status==='received'?'Received':'Expected'}</small></div><span class="amt up">${money(e.amt,e.cur)}</span>${e.status==='expected'?`<button class="btn sm ghost" data-recv="${e.id}">Received</button>`:''}</div>`).join('')||'<div class="empty">Add money you expect from clients, partners or draws.</div>'}</div></div>`;
+ if(mt==='accounts')body=`<div class="card"><div class="list">${S.accounts.map(a=>`<div class="row clk" data-edit="account:${a.id}"><div class="t"><b>${esc(a.name)}</b><small>${a.cur} · opening ${money(a.open,a.cur)}</small></div><span class="amt">${money(accBal(a),a.cur)}</span></div>`).join('')||'<div class="empty">No accounts yet.</div>'}</div></div>`;
+ const add={overview:'tx',tx:'tx',expected:'expected',accounts:'account'}[mt];
+ return head('My personal money','Only your own money — your banks, bKash, cash. Company money from Odoo never appears here.',`<button class="btn" data-new="${add}">+ Add</button>`)+tabs+body};
+const txRow=t=>`<div class="row clk" data-edit="tx:${t.id}"><div class="t"><b>${esc(t.note||t.cat)}</b><small>${fmtD(t.date)} · ${esc(t.cat)}</small></div><span class="amt ${t.type==='in'?'up':'down'}">${t.type==='in'?'+':'−'}${money(t.amt,t.cur)}</span></div>`;
+
+let selD=TODAY();
+V.calendar=()=>{const days=[];for(let i=-1;i<6;i++)days.push(dOff(i));const ev=dayEvents(selD);
+ return head('Schedule & meetings','When you are busy, when you are free, and who you are meeting.',`<button class="btn line" data-a="gsync">${gState==='loading'?'Syncing…':'Sync Google Calendar'}</button><button class="btn" data-new="event">+ Meeting</button>`)+
+ `<div class="week">${days.map(d=>{const dt=new Date(d+'T00:00');return`<button data-day="${d}" class="${d===selD?'on':''}"><small>${dt.toLocaleDateString('en-GB',{weekday:'short'})}</small><b>${dt.getDate()}</b>${dayEvents(d).length?'<span class="dot"></span>':''}</button>`}).join('')}</div>
+ <div class="grid"><section class="card c7"><h2>${new Date(selD+'T00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</h2><div class="list">${ev.map(e=>`<div class="row ${e.src==='pems'?'clk':''}" ${e.src==='pems'?`data-edit="event:${e.id}"`:''}><span class="tm">${esc(e.start)}</span><div class="t"><b>${esc(e.title)}</b><small>${esc(e.end?e.start+'–'+e.end:'')}${e.with?' · '+esc(e.with):''}</small></div>${e.link?`<a class="btn sm ghost" href="${esc(e.link)}" target="_blank" rel="noopener">Join</a>`:''}<span class="tag ${e.src==='google'?'g':''}">${e.src==='google'?'Google':esc(e.type)}</span></div>`).join('')||'<div class="empty">Nothing scheduled.</div>'}</div></section>
+ <section class="card c5"><h2>Free to meet</h2><div class="list" style="gap:8px">${freeSlots(selD).map(([a,b])=>`<button class="free" data-slot="${hm(a)}">${hm(a)} – ${hm(b)} · ${((b-a)/60).toFixed(1)}h free</button>`).join('')||'<div class="empty">No free gaps of 30 min+.</div>'}</div><p style="font-size:13px;color:var(--mut);margin:12px 0 0">Working hours ${esc(S.settings.dayStart)}–${esc(S.settings.dayEnd)} (Malaysia time). Tap a gap to book it. ${gState==='ok'?'Google events included.':gState==='err'?'<span class="od">Google Calendar could not be reached.</span>':''}</p></section></div>`};
+
+V.inbox=()=>head('Inbox, files & meetings','Important email, recent Drive files and Fathom meeting notes in one place.')+`<div class="grid">
+ <section class="card c6"><h2>Important unread · Gmail<span class="sp"></span><span class="tag">${ago(S.cache.gmailAt)}</span><button class="btn sm ghost" data-a="gmail">Refresh</button></h2><div class="list">${(S.cache.gmail||[]).map(g=>`<div class="row"><div class="t"><b>${esc(g.subject)}</b><small>${esc(g.from)}</small><small>${esc(g.snippet)}</small></div><div style="display:flex;flex-direction:column;gap:6px">${g.url?`<a class="btn sm line" href="${esc(g.url)}" target="_blank" rel="noopener">Open</a>`:''}<button class="btn sm ghost" data-mailtask="${esc(g.id)}">Task</button></div></div>`).join('')||'<div class="empty">Nothing loaded yet — tap Refresh.</div>'}</div></section>
+ <section class="card c6"><h2>Recent files · Google Drive & Sheets<span class="sp"></span><span class="tag">${ago(S.cache.driveAt)}</span><button class="btn sm ghost" data-a="drive">Refresh</button></h2><div class="list">${(S.cache.drive||[]).map(f=>`<div class="row"><div class="av" style="border-radius:10px;font-size:10px">${esc((f.type||'file').slice(0,4).toUpperCase())}</div><div class="t"><b>${esc(f.title)}</b><small>Edited ${fmtD(f.at)}</small></div>${f.url?`<a class="btn sm line" href="${esc(f.url)}" target="_blank" rel="noopener">Open</a>`:''}</div>`).join('')||'<div class="empty">Tap Refresh to see files changed in the last 14 days.</div>'}</div></section>
+ <section class="card c12"><h2>Meetings · Fathom (last 14 days)<span class="sp"></span><span class="tag">${ago(S.cache.meetAt)}</span><button class="btn sm ghost" data-a="meet">Refresh</button></h2><div class="list">${(S.cache.meet||[]).map(m=>`<div class="row" style="align-items:flex-start"><div class="t"><b>${esc(m.title)}</b><small>${fmtD(m.at)} · ${m.actions.length} action items</small>${m.summary?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px;color:var(--teal);font-weight:600">Summary</summary><div class="brief" style="margin-top:6px">${md(m.summary)}</div></details>`:''}</div><div style="display:flex;flex-direction:column;gap:6px">${m.url?`<a class="btn sm line" href="${esc(m.url)}" target="_blank" rel="noopener">Recording</a>`:''}<button class="btn sm" data-import="${esc(m.id)}">Import</button></div></div>`).join('')||'<div class="empty">Record your Google Meet calls with Fathom; their notes and action items appear here. Import turns them into a note plus tasks.</div>'}</div></section></div>`;
+
+let rf='all';
+V.renewals=()=>{const L=S.renewals.filter(r=>rf==='all'||r.kind===rf).slice().sort((a,b)=>{const x=renDue(a),y=renDue(b);return(x===null?9e9:x)-(y===null?9e9:y)});
+ const mon=S.renewals.reduce((s,r)=>s+monthlyCost(r),0);const soon=S.renewals.filter(r=>{const n=renDue(r);return n!==null&&n<=30});const chk=S.renewals.filter(r=>r.status==='check'||(!r.next&&!['paid','lapsed'].includes(r.status)));
+ return head('Renewals & documents','Every subscription, bill, licence and document expiry — found in your Gmail and kept up to date.',`<button class="btn" data-new="renewal">+ Add</button>`)+
+ `<div class="grid" style="margin-bottom:16px"><div class="card c4 kpi"><span class="l">Running cost per month</span><span class="v">${money(mon)}</span><span class="d">Active subscriptions & bills, in BDT</span></div><div class="card c4 kpi"><span class="l">Due in 30 days</span><span class="v">${soon.length}</span><span class="d">${money(soon.reduce((s,r)=>s+toBDT(r.amt,r.cur),0))} to pay</span></div><div class="card c4 kpi"><span class="l">Need a date or check</span><span class="v ${chk.length?'od':''}">${chk.length}</span><span class="d">Tap one to fill it in</span></div></div>
+ <div class="seg">${[['all','All'],['sub','Subscriptions'],['bill','Bills'],['doc','Documents & licences']].map(([k,l])=>`<button data-rf="${k}" class="${rf===k?'on':''}">${l}</button>`).join('')}</div>
+ <div class="card"><div class="list">${L.map(r=>{const[c,l]=renTag(r);return`<div class="row" style="flex-wrap:wrap"><div class="t clk" data-edit="renewal:${r.id}"><b>${esc(r.name)}</b><small>${esc(r.prov)} · ${r.cycle==='once'?'one-time':esc(r.cycle)} · ${r.next?(r.kind==='doc'?'Expires ':'Next ')+fmtD(r.next):'No date'}</small>${r.note?`<small>${esc(r.note)}</small>`:''}</div>${r.amt?`<span class="amt">${money(r.amt,r.cur)}</span>`:''}<span class="tag ${c}">${l}</span>${r.next&&!['lapsed','paid'].includes(r.status)?`<button class="btn sm ghost" data-renewed="${r.id}">${r.kind==='doc'?'Renewed':'Paid'}</button><button class="btn sm line" data-remren="${r.id}">Remind</button>`:''}</div>`}).join('')||'<div class="empty">Nothing here.</div>'}</div></div>`};
+
+V.travel=()=>head('Travel','Trips between Kuala Lumpur, Dhaka and anywhere else — dates, purpose and a checklist.',`<button class="btn line" data-sugg="আমার পরের ট্রিপের জন্য একটা পুরো প্ল্যান বানাও: মিটিং, কাজ আর চেকলিস্ট">Plan with AI</button><button class="btn" data-new="trip">+ Trip</button>`)+`<div class="grid">${S.trips.slice().sort((a,b)=>a.depart.localeCompare(b.depart)).map(t=>{const done=t.checklist.filter(c=>c.d).length;const n=daysTo(t.depart);return`<section class="card c6"><h2>${esc(t.from)} → ${esc(t.to)}<span class="sp"></span><span class="tag ${n<0&&(!t.ret||daysTo(t.ret)<0)?'':'soon'}">${n>0?'In '+n+' days':(!t.ret||daysTo(t.ret)>=0)?'On now':'Done'}</span><button class="btn sm ghost" data-edit="trip:${t.id}">Edit</button></h2>
+ <div class="kpi"><span class="d">${fmtD(t.depart)}${t.ret?' – '+fmtD(t.ret):''}</span></div><p style="margin:8px 0">${esc(t.purpose)}</p>${t.flight?`<p style="margin:4px 0;font-size:14px;color:var(--mut)">Flight: ${esc(t.flight)}</p>`:''}${t.stay?`<p style="margin:4px 0;font-size:14px;color:var(--mut)">Stay: ${esc(t.stay)}</p>`:''}
+ <div class="bar" style="margin:10px 0 6px"><i style="width:${t.checklist.length?done/t.checklist.length*100:0}%"></i></div><div class="list">${t.checklist.map((c,i)=>`<div class="row"><button class="chk ${c.d?'on':''}" data-tck="${t.id}|${i}" aria-label="Toggle">${c.d?'✓':''}</button><div class="t">${esc(c.t)}</div></div>`).join('')}</div>
+ <form class="two" data-addck="${t.id}" style="margin-top:8px;grid-template-columns:minmax(0,1fr) auto"><div class="fld" style="margin:0"><input name="ck" placeholder="Add checklist item" aria-label="Checklist item"></div><button class="btn ghost">Add</button></form></section>`}).join('')||'<div class="card c12 empty">No trips yet. Add one or ask the AI to plan it.</div>'}</div>`;
+
+V.team=()=>head('Team','Your people and what each one is carrying.',`<button class="btn" data-new="person">+ Person</button>`)+`<div class="ng">${S.people.map(p=>{const ts=openTasks().filter(t=>t.owner===p.id);const od=ts.filter(t=>t.due&&daysTo(t.due)<0).length;const wl=p.phone?waLink(p.phone,`Assalamu Alaikum ${p.name.split(' ').slice(-1)[0]}, your open tasks:\n`+ts.map(t=>`• ${t.title}${t.due?' ('+fmtD(t.due)+')':''}`).join('\n')):'';return`<div class="note clk" data-edit="person:${p.id}" role="button" tabindex="0"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="av">${esc(ini(p.name))}</div><div><b style="margin:0">${esc(p.name)}</b><span style="font-size:13px;color:var(--mut)">${esc(p.role)}</span></div></div><p>${ts.length} open task${ts.length===1?'':'s'}${od?` · <span class="od">${od} late</span>`:''}</p><div class="ta">${wl?`<a class="wa" href="${esc(wl)}" target="_blank" rel="noopener">Send tasks on WhatsApp</a>`:'<span style="font-size:13px;color:var(--mut)">Add a WhatsApp number to message</span>'}</div></div>`}).join('')||'<div class="empty">Add your staff to start delegating.</div>'}</div>`;
+
+V.notes=()=>head('Notes & decisions','Meeting notes, ideas, decisions and saved AI reports — searchable.',`<button class="btn" data-new="note">+ Note</button>`)+`<div class="fld" style="max-width:420px"><input id="nq" placeholder="Search notes" aria-label="Search notes" value="${esc(window._nq||'')}"></div><div class="ng">${S.notes.filter(n=>!window._nq||(n.title+n.body+n.tag).toLowerCase().includes(window._nq.toLowerCase())).sort((a,b)=>(b.pin-a.pin)||b.date.localeCompare(a.date)).map(n=>`<button class="note" data-edit="note:${n.id}"><span class="tag" style="float:right">${n.pin?'Pinned · ':''}${esc(n.tag)}</span><b>${esc(n.title)}</b><p>${esc(n.body)}</p><p style="margin-top:8px;font-size:12px">${fmtD(n.date)}</p></button>`).join('')||'<div class="empty">No notes found.</div>'}</div>`;
+
+V.goals=()=>head('Goals & OKR','The big things you are moving forward.',`<button class="btn" data-new="goal">+ Goal</button>`)+`<div class="card"><div class="list">${S.goals.map(g=>`<div class="row clk" data-edit="goal:${g.id}"><div class="t"><b>${esc(g.title)}</b><small>${esc(g.area)} · by ${fmtD(g.due)}</small><div class="bar" style="margin-top:6px"><i style="width:${g.progress}%"></i></div></div><span class="amt">${g.progress}%</span></div>`).join('')||'<div class="empty">Set your first goal.</div>'}</div></div>`;
+
+V.life=()=>{const days=[];for(let i=-6;i<=0;i++)days.push(dOff(i));const per=openTasks().filter(t=>t.area==='Personal');
+ return head('Personal life','Your own to-dos, habits and life admin.',`<button class="btn" data-new="habit">+ Habit</button>`)+`<div class="grid"><section class="card c7"><h2>Habits · last 7 days</h2><div class="list">${S.habits.map(h=>`<div class="row" style="flex-wrap:wrap"><div class="t clk" data-edit="habit:${h.id}"><b>${esc(h.name)}</b><small>${days.filter(d=>h.log[d]).length}/7 days</small></div><div class="hab">${days.map(d=>`<button data-hab="${h.id}|${d}" class="${h.log[d]?'on':''}" aria-label="${d}">${new Date(d+'T00:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</button>`).join('')}</div></div>`).join('')||'<div class="empty">Add a habit you want to keep.</div>'}</div></section>
+ <section class="card c5"><h2>Personal to-dos<span class="sp"></span><button class="btn sm ghost" data-new="ptask">+ Add</button></h2><div class="list">${per.map(taskRow).join('')||'<div class="empty">Nothing personal pending.</div>'}</div></section></div>`};
+
+function weekData(){const st=dOff(-6),en=TODAY();const inW=d=>d&&d>=st&&d<=en;
+ const done=S.tasks.filter(t=>t.status==='done'&&inW(t.doneAt));const over=openTasks().filter(t=>t.due&&daysTo(t.due)<0);
+ const tin=S.tx.filter(t=>inW(t.date)&&t.type==='in').reduce((s,t)=>s+toBDT(t.amt,t.cur),0),tout=S.tx.filter(t=>inW(t.date)&&t.type==='out').reduce((s,t)=>s+toBDT(t.amt,t.cur),0);
+ const next=[];for(let i=1;i<=7;i++)dayEvents(dOff(i)).forEach(e=>next.push(e));
+ const ren=S.renewals.filter(r=>{const n=renDue(r);return n!==null&&n<=30});return{st,en,done,over,tin,tout,next,ren}}
+function reportHTML(){const w=weekData();const row=(a,b,c='')=>`<tr><td>${a}</td><td>${b}</td><td style="text-align:right">${c}</td></tr>`;
+ return`<h3>Weekly CEO report</h3><div class="muted">${esc(S.settings.name)} · Founder & CEO, Abhijan Group Limited · ${fmtD(w.st)} – ${fmtD(w.en)}</div>
+ <div class="rk"><div><b>${w.done.length}</b><span>Tasks completed</span></div><div><b>${w.over.length}</b><span>Overdue now</span></div><div><b>${money(w.tin)}</b><span>Money in (7 days)</span></div><div><b>${money(w.tout)}</b><span>Money out (7 days)</span></div></div>
+ <h4>Completed this week</h4><table>${w.done.map(t=>row(esc(t.title),esc(person(t.owner).name),fmtD(t.doneAt))).join('')||row('—','','')}</table>
+ <h4>Overdue — needs follow-up</h4><table>${w.over.map(t=>row(esc(t.title),esc(person(t.owner).name),fmtD(t.due))).join('')||row('Nothing overdue','','')}</table>
+ <h4>Open work by person</h4><table>${[['me',0],...S.people.map(p=>[p.id])].map(([id])=>{const n=openTasks().filter(t=>t.owner===id).length;return n?row(esc(person(id).name),'',n+' open'):''}).join('')}</table>
+ <h4>Next 7 days</h4><table>${w.next.slice(0,14).map(e=>row(fmtD(e.date)+' '+esc(e.start),esc(e.title),esc(e.with||''))).join('')||row('No meetings booked','','')}</table>
+ <h4>Renewals & deadlines (30 days)</h4><table>${w.ren.map(r=>row(esc(r.name),fmtD(r.next),r.amt?money(r.amt,r.cur):'')).join('')||row('Nothing due','','')}</table>
+ <h4>Goals</h4><table>${S.goals.map(g=>row(esc(g.title),fmtD(g.due),g.progress+'%')).join('')||row('—','','')}</table>
+ <p class="muted" style="margin-top:18px">Generated by AI Bondhu on ${new Date().toLocaleString('en-GB')}</p>`}
+V.reports=()=>head('Weekly report','Your week on one page — download it as a PDF any time. A fresh one is prepared every Sunday evening.',`<button class="btn line" data-sugg="এই সপ্তাহের CEO রিপোর্ট বানাও: কী শেষ হলো, কী লেট, টাকা, আর আগামী সপ্তাহের ৩টা অগ্রাধিকার">AI summary</button><button class="btn" data-a="weekpdf">Download PDF</button>`)+`<div class="rep">${reportHTML()}</div>`;
+
+V.connect=()=>{const C=[
+ ['Google Calendar','#0DA59E','G',gState==='err'?'off':'live',`Schedule, free time, booking meetings with Google Meet links, and phone reminders (as calendar alerts). ${gState==='ok'?G.length+' events loaded.':''}`,'gsync'],
+ ['Gmail','#D6455D','M','live',`Important unread mail on Dashboard and Inbox; turn any email into a task. Last read ${ago(S.cache.gmailAt)}.`,'gmail'],
+ ['Google Drive & Sheets','#1E8E3E','D','live',`Recent files and finance sheets in Inbox. Last read ${ago(S.cache.driveAt)}.`,'drive'],
+ ['Odoo ERP — Abhijan Group','#714B67','O','live','Read-only, through AnythingMCP. Ask the AI assistant anything about the company (leads, invoices, staff…). Company money never mixes with your personal money.',''],
+ ['Fathom meetings','#4B3BFF','F','live',`Google Meet notes and action items become notes and tasks. Last read ${ago(S.cache.meetAt)}.`,'meet'],
+ ['WhatsApp','#25A35A','W','live','Every delegated task and team card has a WhatsApp button that opens the chat with the task written in. Add each person\'s number in Team.',''],
+ ['AI assistant & voice','#041F4E','AI','live','Ask in Bangla or English; it adds tasks, books meetings, writes reports. Speak with the mic where your browser allows.',''],
+ ['Morning brief & weekly report','#0DA59E','8','live','A brief is prepared every day around 8 am (Malaysia time) and a weekly report on Sunday evening, with a phone notification.','']];
+ return head('Connections & settings','Everything AI Bondhu is plugged into.')+`<div class="grid">${C.map(([n,c,l,s,d,a])=>`<div class="card c6 int"><div class="ic" style="background:${c};font-size:${l.length>1?'14px':'18px'}">${l}</div><div style="flex:1"><b style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${n}<span class="st ${s}">${s==='live'?'Connected':'Check connection'}</span></b><p style="margin:4px 0 8px;color:var(--mut);font-size:14px">${d}</p>${a?`<button class="btn sm ghost" data-a="${a}">Test now</button>`:''}</div></div>`).join('')}
+ <section class="card c12"><h2>Personal assistant (PA) access<span class="sp"></span><span class="st off">Off — only you</span></h2><p style="margin:0;color:var(--mut);font-size:15px">AI Bondhu is private to you. When you want a PA, tell Claude their name and email; they will get Tasks and Schedule only — never Money, Renewals or notes marked Personal. Nobody else can open AI Bondhu until then.</p></section>
+ ${window.__PWA?'':`<section class="card c12"><h2>Install on your computer<span class="sp"></span>${INSTALL?'<button class="btn sm" data-a="install">Install now</button>':'<span class="tag">Open in the Claude desktop app</span>'}</h2><p style="margin:0;color:var(--mut);font-size:15px">${INSTALL?'Installs AI Bondhu as its own app with its own window and icon.':'This button appears only inside the Claude desktop app for Windows or Mac. Open AI Bondhu there, then tap Install now here — or use the artifact menu (⋯) → Install as app. In a web browser or on a phone use Add to Home Screen instead.'}</p></section>`}
+ <section class="card c12"><h2>Settings</h2><div class="two"><div class="fld"><label for="sName">Your name</label><input id="sName" value="${esc(S.settings.name)}"></div><div class="fld"><label for="sRate">1 MYR = how many BDT</label><input id="sRate" type="number" step="0.1" value="${S.settings.rate}"></div><div class="fld"><label for="sUsd">1 USD = how many BDT</label><input id="sUsd" type="number" step="0.1" value="${S.settings.usd}"></div><div class="fld"><label for="sDs">Working day starts</label><input id="sDs" type="time" value="${S.settings.dayStart}"></div><div class="fld"><label for="sDe">Working day ends</label><input id="sDe" type="time" value="${S.settings.dayEnd}"></div></div>
+ <div class="acts" style="justify-content:flex-start"><button class="btn" data-a="saveset">Save settings</button><button class="btn line" data-a="copy">Copy backup</button><button class="btn line" data-a="import">Restore backup</button>${INSTALL?'<button class="btn line" data-a="install">Install on computer</button>':''}<button class="btn line" data-a="clear" style="color:var(--bad)">Clear sample data</button></div></section></div>`};
+
+V.more=()=>head('More')+`<div class="ng">${ROUTES.filter(r=>!['home','tasks','ai','calendar'].includes(r[0])).map(([k,l])=>`<a class="note" href="#${k}" style="text-decoration:none;color:inherit;display:flex;gap:12px;align-items:center"><span class="av">${svgI(k)}</span><b style="margin:0">${l}</b></a>`).join('')}</div>`;
+
+/* ================= forms ================= */
+const ppl=()=>[['me','Me (Founder & CEO)'],...S.people.map(p=>[p.id,p.name])];
+const accs=()=>S.accounts.map(a=>[a.id,a.name]);
+const CUR=[['BDT','BDT ৳'],['MYR','MYR RM'],['USD','USD $']];
+const F={
+ task:{n:'tasks',t:'Task',f:()=>[['title','What needs doing'],['owner','Who does it','select',ppl()],['two',[['due','Deadline','date'],['prio','Priority','select',[['high','High'],['med','Medium'],['low','Low']]]]],['two',[['status','Status','select',Object.entries(STAT)],['area','Area','text']]],['note','Notes','textarea']],d:()=>({owner:'me',prio:'med',status:'todo',due:dOff(2),area:'Abhijan Group',created:TODAY()})},
+ ptask:{n:'tasks',t:'Personal to-do',f:()=>F.task.f(),d:()=>({owner:'me',prio:'med',status:'todo',due:dOff(2),area:'Personal',created:TODAY()})},
+ tx:{n:'tx',t:'Money in / out',f:()=>[['type','Type','select',[['out','Money out'],['in','Money in']]],['two',[['amt','Amount','number'],['cur','Currency','select',CUR]]],['two',[['date','Date','date'],['acc','Account','select',accs()]]],['cat','Category','text'],['note','Details','text']],d:()=>({type:'out',cur:'BDT',date:TODAY(),acc:(S.accounts[0]||{}).id,cat:'Food'})},
+ expected:{n:'expected',t:'Money coming in',f:()=>[['from','From / for what'],['two',[['amt','Amount','number'],['cur','Currency','select',CUR]]],['two',[['date','Expected date','date'],['prob','How likely (%)','number']]],['status','Status','select',[['expected','Expected'],['received','Received']]]],d:()=>({cur:'BDT',date:dOff(7),prob:70,status:'expected'})},
+ renewal:{n:'renewals',t:'Renewal / document',f:()=>[['name','Name'],['two',[['kind','Type','select',[['sub','Subscription'],['bill','Bill'],['doc','Document / licence']]],['prov','Provider']]],['two',[['amt','Amount','number'],['cur','Currency','select',CUR]]],['two',[['next','Next renewal / expiry','date'],['cycle','Repeats','select',[['monthly','Monthly'],['quarterly','Every 3 months'],['yearly','Yearly'],['once','Once']]]]],['status','Status','select',[['active','Active'],['check','Needs checking'],['pending','Pending'],['paid','Paid once'],['lapsed','Lapsed / cancelled']]],['note','Notes','textarea']],d:()=>({kind:'sub',cur:'MYR',next:dOff(30),cycle:'monthly',status:'active'})},
+ account:{n:'accounts',t:'My account',f:()=>[['name','Bank / wallet name (e.g. Maybank, DBBL, bKash, Cash)'],['two',[['cur','Currency','select',CUR],['open','Balance today','number']]]],d:()=>({cur:'BDT',open:0})},
+ event:{n:'events',t:'Meeting / schedule',f:()=>[['title','Title'],['date','Date','date'],['two',[['start','Start','time'],['end','End','time']]],['two',[['type','Type','select',[['meeting','Meeting'],['work','Work block'],['personal','Personal']]],['with','With whom']]],['link','Meeting link (https://…)'],...(window.__PWA?[]:[['gEmails','Invite emails for Google Meet (comma separated)'],['toG','Also add to Google Calendar with a Meet link','check']])],d:()=>({date:selD,start:'10:00',end:'11:00',type:'meeting'})},
+ note:{n:'notes',t:'Note',f:()=>[['title','Title'],['tag','Type','select',[['Meeting','Meeting note'],['Decision','Decision'],['Idea','Idea'],['Report','Report'],['Personal','Personal']]],['body','Note','textarea'],['pin','Pin to top','check']],d:()=>({tag:'Meeting',date:TODAY(),pin:false})},
+ goal:{n:'goals',t:'Goal',f:()=>[['title','Goal'],['two',[['area','Area'],['due','Target date','date']]],['progress','Progress %','number']],d:()=>({area:'Abhijan Group',progress:0,due:dOff(90)})},
+ person:{n:'people',t:'Person',f:()=>[['name','Name'],['role','Role'],['two',[['phone','WhatsApp number (e.g. 01XXXXXXXXX)'],['email','Email']]]],d:()=>({})},
+ habit:{n:'habits',t:'Habit',f:()=>[['name','Habit']],d:()=>({log:{}})},
+ trip:{n:'trips',t:'Trip',f:()=>[['two',[['from','From'],['to','To']]],['two',[['depart','Depart','date'],['ret','Return','date']]],['purpose','Purpose','textarea'],['two',[['flight','Flight'],['stay','Where staying']]]],d:()=>({from:'Kuala Lumpur',to:'Dhaka',depart:dOff(14),checklist:[{t:'Passport valid 6+ months',d:false},{t:'Malaysia pass valid for re-entry',d:false},{t:'Book flight',d:false}]})}};
+function fld([k,l,t='text',o]){if(k==='two')return`<div class="two">${l.map(fld).join('')}</div>`;const id='f_'+k;
+ if(t==='select')return`<div class="fld"><label for="${id}">${l}</label><select id="${id}" name="${k}">${o.map(([v,x])=>`<option value="${esc(v)}">${esc(x)}</option>`).join('')}</select></div>`;
+ if(t==='textarea')return`<div class="fld"><label for="${id}">${l}</label><textarea id="${id}" name="${k}"></textarea></div>`;
+ if(t==='check')return`<label class="fld" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="${id}" name="${k}" style="width:22px;height:22px;min-height:0">${l}</label>`;
+ return`<div class="fld"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="${t}" ${t==='number'?'step="any"':''}></div>`}
+const OV=document.getElementById('ov'),SH=document.getElementById('sheet');
+let cur=null;
+function openForm(kind,id,preset){const c=F[kind];if(!c)return;const ex=id?S[c.n].find(x=>x.id===id):null;const v={...c.d(),...(preset||{}),...(ex||{})};
+ cur={kind,id:ex?id:null,c};SH.innerHTML=`<h3>${ex?'Edit':'New'} ${c.t.toLowerCase()}</h3><form id="frm">${c.f().map(fld).join('')}<div class="acts">${ex?'<button type="button" class="btn del" data-a="del">Delete</button>':''}<button type="button" class="btn line" data-a="close">Cancel</button><button class="btn" type="submit">Save</button></div></form>`;
+ const fm=document.getElementById('frm');for(const el of fm.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!v[el.name];else if(v[el.name]!==undefined)el.value=v[el.name]}
+ OV.classList.add('on');setTimeout(()=>{const f=fm.querySelector('input,select,textarea');f&&f.focus()},50)}
+const close=()=>{OV.classList.remove('on');cur=null};
+let undoSnap=null;
+const TO=document.getElementById('toast');let tt;
+function toast(m,undo){document.getElementById('toastMsg').textContent=m;document.getElementById('toastUndo').style.display=undo?'':'none';TO.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>TO.classList.remove('on'),4500)}
+document.getElementById('toastUndo').onclick=()=>{if(undoSnap){S=migrate(JSON.parse(undoSnap));undoSnap=null;save();render();TO.classList.remove('on')}};
+SH.addEventListener('submit',e=>{e.preventDefault();if(!cur)return;const fm=e.target;const o={};
+ for(const el of fm.elements){if(!el.name)continue;o[el.name]=el.type==='checkbox'?el.checked:el.type==='number'?(parseFloat(el.value)||0):el.value.trim()}
+ const k=Object.keys(o).find(x=>['title','name','from','to'].includes(x));if(k&&!o[k]){fm.elements[k].focus();return}
+ const{c,id,kind}=cur;const toG=o.toG,gE=o.gEmails;delete o.toG;delete o.gEmails;
+ if(kind==='goal')o.progress=Math.max(0,Math.min(100,o.progress));
+ if(c.n==='tasks'){const prev=id&&S.tasks.find(x=>x.id===id);if(o.status==='done'&&(!prev||prev.status!=='done'))o.doneAt=TODAY()}
+ if(id){Object.assign(S[c.n].find(x=>x.id===id),o)}else{S[c.n].push({...c.d(),...o,id:uid()})}
+ save();close();render();toast('Saved');
+ if(kind==='event'&&toG)gCreate(o,gE)});
+SH.addEventListener('click',async e=>{const a=e.target.closest('[data-a]');if(!a)return;
+ if(a.dataset.a==='vrec'){if(listening)DICT.stop().catch(()=>{});else startMic(micMode==='enroll2'?'enroll2':'enroll1');return}
+ if(a.dataset.a==='close'){if(micMode.startsWith('enroll')){if(listening)DICT.stop().catch(()=>{});micMode='ai';enroll1=''}close()}
+ if(a.dataset.a==='vgen'){const i=document.getElementById('v_pass');i.value=genPw();i.type='text';return}
+ if(a.dataset.a==='vshowin'){const i=document.getElementById('v_pass');i.type=i.type==='password'?'text':'password';a.textContent=i.type==='password'?'Show':'Hide';return}
+ if(a.dataset.a==='vdel'){const id=document.getElementById('vfrm').dataset.id;VAULT=VAULT.filter(v=>v.id!==id);await persistVault();close();render();toast('Password deleted');return}
+ if(a.dataset.a==='vreset'){if(document.getElementById('vdelc').value.trim()!=='DELETE'){toast('Type DELETE to confirm');return}delete S.vault;S.lock={on:false,voice:null};KEY=null;VAULT=null;UNLOCKED=false;vErr='';save();close();location.hash='#vault';render();toast('Vault deleted — create a new one');return}
+ if(a.dataset.a==='del'&&cur){undoSnap=JSON.stringify(S);const{c,id}=cur;S[c.n]=S[c.n].filter(x=>x.id!==id);if(c.n==='people')S.tasks.forEach(t=>{if(t.owner===id)t.owner='me'});if(c.n==='accounts')S.tx=S.tx.filter(t=>t.acc!==id);save();close();render();toast('Deleted',true)}});
+OV.addEventListener('click',e=>{if(e.target===OV)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();document.getElementById('qa').classList.remove('on')}
+ if(e.key==='Enter'&&e.target.id==='aiIn'&&!e.shiftKey&&!e.isComposing&&window.matchMedia('(min-width:821px)').matches){e.preventDefault();document.getElementById('aiForm').requestSubmit()}
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-edit]')){e.preventDefault();const[k,id]=e.target.dataset.edit.split(':');openForm(k,id)}});
+
+/* ================= events ================= */
+document.addEventListener('submit',async e=>{const id=e.target.id;
+ if(id==='unlockForm'||id==='vunlock'){e.preventDefault();const i=document.getElementById(id==='unlockForm'?'mpw':'vpw');const pw=i.value;i.value='';vErr='Checking…';render();
+  try{await unlockVault(pw);UNLOCKED=true;vErr='';vTries=0;if(voiceNeeded()&&!VOICE_OK)vErr='';}catch(err){vErr='Wrong password';}render();return}
+ if(id==='vcreate'){e.preventDefault();const a=document.getElementById('np1').value,b=document.getElementById('np2').value;const er=document.getElementById('vcErr');
+  if(a.length<12){er.textContent='Use at least 12 characters';return}if(a!==b){er.textContent='The two passwords do not match';return}er.textContent='Creating…';await createVault(a);render();toast('Vault created — AI Bondhu now locks with this password');return}
+ if(id==='vfrm'){e.preventDefault();const f=e.target.elements;const o={name:f.name.value.trim(),url:f.url.value.trim(),user:f.user.value.trim(),pass:f.pass.value,cat:f.cat.value,note:f.note.value,at:TODAY()};if(!o.name||!o.pass){toast('Name and password are needed');return}
+  const ex=VAULT.find(v=>v.id===e.target.dataset.id);if(ex)Object.assign(ex,o);else VAULT.push({id:uid(),...o});await persistVault();close();render();toast('Saved in the vault');return}
+ if(id==='vchform'){e.preventDefault();const g=x=>document.getElementById(x).value;if(g('c1').length<12||g('c1')!==g('c2')){toast('New passwords must match and be 12+ characters');return}
+  try{const v=S.vault;const k0=await deriveKey(g('c0'),ub(v.salt),v.iter);if(await unseal(k0,v.check)!=='PEMS-OK')throw 0;const items=await unseal(k0,v.items);const voice=S.lock&&S.lock.voice;
+   const salt=crypto.getRandomValues(new Uint8Array(16));const key=await deriveKey(g('c1'),salt,v.iter);S.vault={v:1,salt:b64(salt),iter:v.iter,check:await seal(key,'PEMS-OK'),items:await seal(key,items)};KEY=key;VAULT=items;
+   if(voice){S.lock.voice=null;toast('Password changed — set your voice phrase again')}else toast('Master password changed');save();close();render()}catch(err){toast('Current password is wrong')}return}
+ if(e.target.id==='aiForm'){e.preventDefault();const i=document.getElementById('aiIn');const v=i.value;window._draft='';i.value='';ask(v);return}
+ const ck=e.target.closest('[data-addck]');if(ck){e.preventDefault();const t=S.trips.find(x=>x.id===ck.dataset.addck);const v=ck.elements.ck.value.trim();if(t&&v){t.checklist.push({t:v,d:false});save();render()}}});
+document.addEventListener('click',e=>{const t=e.target;
+ const q=document.getElementById('qa');
+ if(t.closest('#fab')){q.classList.toggle('on');return}
+ const qb=t.closest('[data-q]');if(qb){q.classList.remove('on');openForm(qb.dataset.q);return}
+ if(!t.closest('#qa'))q.classList.remove('on');
+ if(t.closest('.sheet'))return;
+ if(t.closest('a[href^="https://"]'))return;
+ if(t.closest('#micBtn')){toggleMic();return}
+ const rem=t.closest('[data-rem]');if(rem){const k=S.tasks.find(x=>x.id===rem.dataset.rem);if(k)phoneRemind(k.title,k.due,'09:00',k.note);return}
+ const rr=t.closest('[data-remren]');if(rr){const r=S.renewals.find(x=>x.id===rr.dataset.remren);if(r){const d=new Date(r.next+'T00:00');d.setDate(d.getDate()-3);phoneRemind(`${r.name} ${r.kind==='doc'?'expires':'renews'} ${fmtD(r.next)}`,iso(d)<TODAY()?TODAY():iso(d),'10:00',r.note)}return}
+ const dn=t.closest('[data-done]');if(dn){const k=S.tasks.find(x=>x.id===dn.dataset.done);if(k){k.status=k.status==='done'?'todo':'done';k.doneAt=k.status==='done'?TODAY():'';save();render();if(k.status==='done')toast('Nice — marked done')}return}
+ const ed=t.closest('[data-edit]');if(ed){const[k,id]=ed.dataset.edit.split(':');openForm(k,id);return}
+ const nw=t.closest('[data-new]');if(nw){openForm(nw.dataset.new);return}
+ const ve=t.closest('[data-vedit]');if(ve){openVaultForm(ve.dataset.vedit);return}
+ const vs=t.closest('[data-vshow]');if(vs){const id=vs.dataset.vshow;SHOWN.has(id)?SHOWN.delete(id):SHOWN.add(id);render();return}
+ const vc=t.closest('[data-vcopy]');if(vc){const[id,f]=vc.dataset.vcopy.split('|');const v=VAULT&&VAULT.find(x=>x.id===id);if(v)navigator.clipboard.writeText(v[f]).then(()=>toast(f==='pass'?'Password copied — paste it within a minute':'Username copied'),()=>toast('Copy was blocked'));return}
+ const vk=t.closest('[data-vcat]');if(vk){vcat=vk.dataset.vcat;render();return}
+ const sg=t.closest('[data-sugg]');if(sg){ask(sg.dataset.sugg);return}
+ const tf2=t.closest('[data-tf]');if(tf2){tf=tf2.dataset.tf;render();return}
+ const mt2=t.closest('[data-mt]');if(mt2){mt=mt2.dataset.mt;render();return}
+ const rf2=t.closest('[data-rf]');if(rf2){rf=rf2.dataset.rf;render();return}
+ const dy=t.closest('[data-day]');if(dy){selD=dy.dataset.day;render();return}
+ const sl=t.closest('[data-slot]');if(sl){const s=mins(sl.dataset.slot);openForm('event',null,{date:selD,start:hm(s),end:hm(Math.min(s+60,1439))});return}
+ const hb=t.closest('[data-hab]');if(hb){const[id,d]=hb.dataset.hab.split('|');const h=S.habits.find(x=>x.id===id);if(h){h.log[d]?delete h.log[d]:h.log[d]=1;save();render()}return}
+ const tck=t.closest('[data-tck]');if(tck){const[id,i]=tck.dataset.tck.split('|');const tr=S.trips.find(x=>x.id===id);if(tr&&tr.checklist[i]){tr.checklist[i].d=!tr.checklist[i].d;save();render()}return}
+ const rc=t.closest('[data-recv]');if(rc){const x=S.expected.find(v=>v.id===rc.dataset.recv);if(x){x.status='received';S.tx.push({id:uid(),date:TODAY(),type:'in',amt:x.amt,cur:x.cur,acc:(S.accounts.find(a=>a.cur===x.cur)||S.accounts[0]||{}).id,cat:'Income',note:x.from});save();render();toast('Recorded as money in')}return}
+ const rn=t.closest('[data-renewed]');if(rn){const r=S.renewals.find(v=>v.id===rn.dataset.renewed);if(r){if(r.amt&&r.kind!=='doc'&&S.accounts.length)S.tx.push({id:uid(),date:TODAY(),type:'out',amt:r.amt,cur:r.cur,acc:(S.accounts.find(a=>a.cur===r.cur)||S.accounts[0]).id,cat:r.kind==='bill'?'Bills':'Subscriptions',note:r.name});
+  const d=new Date(r.next+'T00:00');({monthly:()=>d.setMonth(d.getMonth()+1),quarterly:()=>d.setMonth(d.getMonth()+3),yearly:()=>d.setFullYear(d.getFullYear()+1)}[r.cycle]||(()=>{}))();if(r.cycle==='once'){r.status='paid'}else{r.next=iso(d);r.status='active'}save();render();toast('Updated to the next date')}return}
+ const mtk=t.closest('[data-mailtask]');if(mtk){const g=(S.cache.gmail||[]).find(x=>x.id===mtk.dataset.mailtask);if(g)openForm('task',null,{title:'Reply: '+g.subject,note:'From '+g.from+(g.url?'\n'+g.url:''),prio:'med',due:dOff(1)});return}
+ const im=t.closest('[data-import]');if(im){const m=(S.cache.meet||[]).find(x=>x.id===im.dataset.import);if(m){S.notes.push({id:uid(),title:m.title,body:m.summary||'(no summary)',tag:'Meeting',pin:false,date:m.at||TODAY()});m.actions.forEach(a=>S.tasks.push({id:uid(),title:a.t,owner:matchPerson(a.who),prio:'med',due:dOff(3),status:'todo',area:'From meeting',note:m.title,created:TODAY()}));save();render();toast(`Imported note + ${m.actions.length} tasks`)}return}
+ const sm=t.closest('[data-savemsg]');if(sm){const m=CHAT[+sm.dataset.savemsg];if(m){const first=m.content.split('\n').find(l=>l.trim())||'AI report';S.notes.push({id:uid(),title:first.replace(/^#+\s*/,'').replace(/\*\*/g,'').slice(0,80),body:m.content,tag:'Report',pin:false,date:TODAY()});save();toast('Saved to Notes')}return}
+ const pm=t.closest('[data-pdfmsg]');if(pm){const m=CHAT[+pm.dataset.pdfmsg];if(m)pdfFrom(`<div class="muted">AI Bondhu · ${fmtD(TODAY())}</div>${md(m.content)}`,`AI-Bondhu-${TODAY()}.pdf`);return}
+ const cm=t.closest('[data-copymsg]');if(cm){const m=CHAT[+cm.dataset.copymsg];if(m)navigator.clipboard.writeText(m.content).then(()=>toast('Copied'),()=>toast('Copy was blocked'));return}
+ const a=t.closest('[data-a]');if(!a)return;const act=a.dataset.a;
+ if(act==='gsync')gSync();if(act==='gmail')gmailSync();if(act==='drive')driveSync();if(act==='meet')meetSync();
+ if(act==='brief')makeBrief();if(act==='briefpdf'&&S.brief)pdfFrom(`<h3>Morning brief</h3><div class="muted">${fmtD(TODAY())}</div>${md(S.brief.text)}`,`AI-Bondhu-brief-${TODAY()}.pdf`);
+ if(act==='weekpdf')pdfFrom(reportHTML(),`AI-Bondhu-weekly-${TODAY()}.pdf`);
+ if(act==='newchat'){CHAT=[];render()}
+ if(act==='speak'){if(DICT){startMic();location.hash='#ai'}}
+ if(act==='install'&&INSTALL){INSTALL.request().catch(()=>toast('Install was cancelled'))}
+ if(act==='vadd'){openVaultForm();return}if(act==='vlock'){relock('Vault locked');return}if(act==='vrelock'){relock();return}
+ if(act==='vmic'){if(listening)DICT.stop().catch(()=>{});else{vErr='';startMic('unlock')}return}
+ if(act==='venroll'){if(!KEY){toast('Unlock the vault first');return}micMode='enroll1';enroll1='';SH.innerHTML=`<div id="venrBox">${enrollHTML()}</div>`;OV.classList.add('on');return}
+ if(act==='vvoiceoff'){S.lock.voice=null;save();render();toast('Voice phrase removed');return}
+ if(act==='vlockon'){S.lock=S.lock||{on:false,voice:null};S.lock.on=!S.lock.on;save();render();toast(S.lock.on?'AI Bondhu will ask for your password when it opens':'Open-lock turned off (vault stays encrypted)');return}
+ if(act==='vchpw'){SH.innerHTML=`<h3>Change master password</h3><form id="vchform"><div class="fld"><label for="c0">Current password</label><input id="c0" type="password" autocomplete="current-password"></div><div class="fld"><label for="c1">New password (12+ characters)</label><input id="c1" type="password" autocomplete="new-password"></div><div class="fld"><label for="c2">New password again</label><input id="c2" type="password" autocomplete="new-password"></div><div class="acts"><button type="button" class="btn line" data-a="close">Cancel</button><button class="btn">Change</button></div></form>`;OV.classList.add('on');return}
+ if(act==='vforgot'){SH.innerHTML=`<h3>Forgot master password</h3><p style="color:var(--mut)">It cannot be recovered. You can delete the vault (all saved passwords are lost) and create a new one. Your tasks, money and everything else stay.</p><div class="fld"><label for="vdelc">Type DELETE to confirm</label><input id="vdelc"></div><div class="acts"><button type="button" class="btn line" data-a="close">Cancel</button><button type="button" class="btn" style="background:var(--bad)" data-a="vreset">Delete vault</button></div>`;OV.classList.add('on');return}
+ if(act==='clear'){undoSnap=JSON.stringify(S);const keep=S.renewals.filter(r=>r.note!=='Sample');const kv=S.vault,kl=S.lock;S=EMPTY();S.renewals=keep;if(kv){S.vault=kv;S.lock=kl}save();render();toast('Sample data cleared — your renewals are kept',true)}
+ if(act==='saveset'){const g=id=>document.getElementById(id).value;S.settings.name=g('sName').trim()||'Mahfuj';S.settings.rate=parseFloat(g('sRate'))||S.settings.rate;S.settings.usd=parseFloat(g('sUsd'))||S.settings.usd;S.settings.dayStart=g('sDs')||'09:00';S.settings.dayEnd=g('sDe')||'22:00';save();render();toast('Settings saved')}
+ if(act==='copy'){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Backup copied — paste it somewhere safe'),()=>toast('Copy was blocked by the browser'))}
+ if(act==='import'){SH.innerHTML=`<h3>Restore backup</h3><div class="fld"><label for="imp">Paste your backup text</label><textarea id="imp"></textarea></div><div class="acts"><button class="btn line" data-a="close">Cancel</button><button class="btn" id="doImp">Restore</button></div>`;OV.classList.add('on');
+  document.getElementById('doImp').onclick=()=>{try{const d=JSON.parse(document.getElementById('imp').value);if(!d||!Array.isArray(d.tasks))throw 0;undoSnap=JSON.stringify(S);S=migrate({...EMPTY(),...d});save();close();render();toast('Backup restored',true)}catch(e){toast('That backup text is not valid')}}}
+});
+document.addEventListener('change',e=>{if(e.target.id==='csvIn'&&e.target.files[0]){importCSV(e.target.files[0]);e.target.value=''}});
+document.addEventListener('input',e=>{if(e.target.id==='vq'){vq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('vq');if(n){n.focus();n.setSelectionRange(p,p)}}if(e.target.id==='nq'){window._nq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('nq');if(n){n.focus();n.setSelectionRange(p,p)}}
+ if(e.target.id==='aiIn'){window._draft=e.target.value;e.target.style.height='auto';e.target.style.height=Math.min(160,e.target.scrollHeight)+'px'}});
+
+/* ================= voice ================= */
+function startMic(mode='ai'){if(!DICT||listening)return;micMode=mode;vbuf='';DICT.start().catch(err=>{listening=false;if(err&&err.code==='not_granted')DICT=null;toast('Microphone not available');render()})}
+function toggleMic(){if(!DICT)return;if(listening){DICT.stop().catch(()=>{})}else startMic()}
+use('dictation').then(d=>{if(!d)return;DICT=d;
+ d.onState(({state})=>{listening=state==='listening';const b=document.getElementById('micBtn');if(b)b.classList.toggle('on',listening);const bm=document.querySelector('.bigmic');if(bm)bm.classList.toggle('on',listening);if(!listening&&micMode!=='ai'){const t=vbuf;vbuf='';if(t)handleVoice(t);else refreshVoiceUI()}else refreshVoiceUI()});
+ d.onPartial(({text})=>{if(micMode!=='ai'){const l=document.getElementById('vlive');if(l)l.textContent=((vbuf+' '+(text||'')).trim()||'Listening…');return}const i=document.getElementById('aiIn');if(i)i.placeholder=text||'Listening…'});
+ d.onFinal(({text})=>{if(micMode!=='ai'){vbuf=(vbuf+' '+text).trim();const l=document.getElementById('vlive');if(l)l.textContent='“'+vbuf+'”';return}window._draft=((window._draft||'')+' '+text).trim();const i=document.getElementById('aiIn');if(i){i.value=window._draft;i.placeholder=''}});
+ render()}).catch(()=>{});
+
+/* ================= desktop install ================= */
+let INSTALL=null;
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,256,256);g.addColorStop(0,'#0DA59E');g.addColorStop(1,'#041F4E');x.fillStyle=g;x.beginPath();x.roundRect(0,0,256,256,56);x.fill();x.fillStyle='#fff';x.font='bold 150px "Plus Jakarta Sans",system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('B',128,138);return c.toDataURL('image/png')}
+use('desktop').then(async dk=>{try{if(dk&&dk.app&&dk.app.dock)dk.app.dock.setIcon(drawIcon()).catch(()=>{});if(dk&&dk.install&&await dk.install.state()==='available'){INSTALL=dk.install;const b=document.getElementById('installBtn');b.style.display='';b.onclick=()=>INSTALL.request().catch(()=>{});render()}}catch(e){}}).catch(()=>{});
+
+/* ================= password vault (AES-256-GCM, key from master password, never leaves this device unencrypted) ================= */
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>{const a=new Uint8Array(u);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function deriveKey(pw,salt,iter){const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(obj)));return{iv:b64(iv),ct:b64(ct)}}
+async function unseal(key,box){return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(box.iv)},key,ub(box.ct))))}
+const sha=async s=>b64(await crypto.subtle.digest('SHA-256',enc.encode(s)));
+const normP=s=>String(s).toLowerCase().normalize('NFC').replace(/[\s\p{P}\p{S}]/gu,'');
+let vbuf='';let KEY=null,VAULT=null,UNLOCKED=false,VOICE_OK=false,vErr='',vTries=0,micMode='ai',enroll1='',vq='',vcat='all',lastAct=Date.now();const SHOWN=new Set();
+const voiceNeeded=()=>!!(S.lock&&S.lock.voice&&DICT);
+const needLock=()=>!!(S.vault&&S.lock&&S.lock.on&&!(UNLOCKED&&(VOICE_OK||!voiceNeeded())));
+async function createVault(pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iter=310000;const key=await deriveKey(pw,salt,iter);
+ S.vault={v:1,salt:b64(salt),iter,check:await seal(key,'PEMS-OK'),items:await seal(key,[])};S.lock=S.lock||{on:true,voice:null};KEY=key;VAULT=[];UNLOCKED=true;VOICE_OK=true;save()}
+async function unlockVault(pw){const v=S.vault;const key=await deriveKey(pw,ub(v.salt),v.iter);if(await unseal(key,v.check)!=='PEMS-OK')throw 0;KEY=key;VAULT=await unseal(key,v.items)}
+async function persistVault(){S.vault.items=await seal(KEY,VAULT);save()}
+function relock(msg){KEY=null;VAULT=null;UNLOCKED=false;VOICE_OK=false;vTries=0;SHOWN.clear();if(listening&&DICT)DICT.stop().catch(()=>{});render();if(msg)toast(msg)}
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()},true));
+setInterval(()=>{if((KEY||UNLOCKED)&&Date.now()-lastAct>10*60e3)relock('Locked after 10 minutes without use')},20e3);
+function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+ if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+ else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+ if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+const guessCat=(u,n)=>{const s=(u+' '+n).toLowerCase();return/google|gmail|youtube|accounts\.google/.test(s)?'Google':/bank|bkash|nagad|maybank|cimb|rhb|touch.?n.?go|paypal|wise|visa|stripe/.test(s)?'Bank & money':/odoo|hostinger|wordpress|github|supabase|expo|apple|meta|facebook|linkedin|anthropic|claude/.test(s)?'Work & apps':'Other'};
+async function importCSV(file){if(!KEY){toast('Unlock the vault first');return}
+ try{const rows=parseCSV(await file.text());if(rows.length<2)throw 0;const h=rows[0].map(x=>x.trim().toLowerCase());const ix=k=>h.indexOf(k);
+  const iN=ix('name'),iU=ix('url'),iUs=ix('username'),iP=ix('password'),iNo=ix('note')>=0?ix('note'):ix('notes');if(iP<0)throw 0;
+  let add=0,upd=0;for(const r of rows.slice(1)){const it={name:(r[iN]||'').trim()||(r[iU]||'').replace(/^https?:\/\//,'').split('/')[0],url:(r[iU]||'').trim(),user:(r[iUs]||'').trim(),pass:r[iP]||'',note:iNo>=0?(r[iNo]||''):''};if(!it.pass)continue;
+   const ex=VAULT.find(v=>v.url===it.url&&v.user===it.user);if(ex){if(ex.pass!==it.pass){ex.pass=it.pass;ex.at=TODAY();upd++}}else{VAULT.push({id:uid(),...it,cat:guessCat(it.url,it.name),at:TODAY()});add++}}
+  await persistVault();render();toast(`Imported ${add} new, updated ${upd}. Now delete the CSV file from your computer.`)}catch(e){toast('That file is not a Google Passwords CSV')}}
+const genPw=(n=20)=>{const cs='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_=+?';const r=crypto.getRandomValues(new Uint32Array(n));return Array.from(r,x=>cs[x%cs.length]).join('')};
+function openVaultForm(id){const it=id?VAULT.find(v=>v.id===id):null;const v=it||{name:'',url:'',user:'',pass:genPw(),cat:'Other',note:''};
+ SH.innerHTML=`<h3>${it?'Edit':'New'} password</h3><form id="vfrm" data-id="${it?esc(it.id):''}">
+ <div class="fld"><label for="v_name">Name (site or app)</label><input id="v_name" name="name" value="${esc(v.name)}"></div>
+ <div class="fld"><label for="v_url">Website</label><input id="v_url" name="url" value="${esc(v.url)}" placeholder="https://"></div>
+ <div class="fld"><label for="v_user">Username / email</label><input id="v_user" name="user" value="${esc(v.user)}" autocomplete="off"></div>
+ <div class="fld"><label for="v_pass">Password</label><div class="pwin"><input id="v_pass" name="pass" type="password" value="${esc(v.pass)}" autocomplete="new-password"><button type="button" class="btn ghost sm" data-a="vshowin">Show</button><button type="button" class="btn ghost sm" data-a="vgen">New</button></div></div>
+ <div class="fld"><label for="v_cat">Group</label><select id="v_cat" name="cat">${['Google','Bank & money','Work & apps','Personal','Other'].map(c=>`<option ${c===v.cat?'selected':''}>${c}</option>`).join('')}</select></div>
+ <div class="fld"><label for="v_note">Note</label><textarea id="v_note" name="note">${esc(v.note)}</textarea></div>
+ <div class="acts">${it?'<button type="button" class="btn del" data-a="vdel">Delete</button>':''}<button type="button" class="btn line" data-a="close">Cancel</button><button class="btn" type="submit">Save</button></div></form>`;OV.classList.add('on');setTimeout(()=>document.getElementById('v_name').focus(),50)}
+function lockHTML(){if(!UNLOCKED)return`<div class="lk"><div class="mark">B</div><h1>AI Bondhu is locked</h1><p>Enter your master password${S.lock&&S.lock.voice?', then say your phrase':''}.</p>
+ <form id="unlockForm"><input id="mpw" type="password" placeholder="Master password" autocomplete="current-password" aria-label="Master password"><div class="err">${esc(vErr)}</div><button class="btn">Unlock</button></form>
+ <button class="lnk" data-a="vforgot">Forgot master password?</button></div>`;
+ return`<div class="lk"><div class="mark">B</div><h1>Say your phrase</h1><p>Tap the mic, say your phrase, then tap it again.</p><button class="bigmic ${listening?'on':''}" data-a="vmic" aria-label="Speak phrase">${svgI('mic')}</button><p id="vlive" style="min-height:22px;font-weight:600;margin:0 0 6px">${listening?'Listening… tap again when done':''}</p><div class="err">${esc(vErr)}</div><button class="lnk" data-a="vrelock">Use a different password</button></div>`}
+V.vault=()=>{
+ if(!S.vault)return head('Passwords','An encrypted vault for your logins — locked with one master password only you know.')+`<div class="grid"><section class="card c7"><h2>Create your master password</h2>
+  <p style="margin:0 0 14px;color:var(--mut);font-size:15px">Every password is locked on this device with AES-256 before it is saved. Nobody can read them without this master password — not Claude, not Anthropic. <b>If you forget it, the vault cannot be recovered.</b> The same password also locks AI Bondhu when you open it.</p>
+  <form id="vcreate"><div class="fld"><label for="np1">Master password (12+ characters)</label><input id="np1" type="password" autocomplete="new-password"></div><div class="fld"><label for="np2">Type it again</label><input id="np2" type="password" autocomplete="new-password"></div><div class="err od" id="vcErr" style="min-height:20px;font-size:14px"></div><button class="btn">Create vault</button></form></section>
+  <section class="card c5"><h2>Tip</h2><p style="margin:0;color:var(--mut);font-size:15px">Use a sentence you will never forget, e.g. four unrelated words with a number. Write it on paper and keep it somewhere safe at home.</p></section></div>`;
+ if(!KEY)return head('Passwords','Your vault is locked.')+`<div class="card" style="max-width:460px"><form id="vunlock"><div class="fld"><label for="vpw">Master password</label><input id="vpw" type="password" autocomplete="current-password"></div><div class="od" style="min-height:20px;font-size:14px">${esc(vErr)}</div><button class="btn">Unlock vault</button></form></div>`;
+ const cats=['all',...new Set(VAULT.map(v=>v.cat))];const q=vq.toLowerCase();
+ const L=VAULT.filter(v=>(vcat==='all'||v.cat===vcat)&&(!q||(v.name+' '+v.url+' '+v.user).toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+ return head('Passwords',`${VAULT.length} saved · encrypted on this device · locks after 10 minutes idle`,`<label class="btn line" for="csvIn">Import from Google (CSV)</label><input type="file" id="csvIn" accept=".csv,text/csv" style="display:none"><button class="btn line" data-a="vlock">Lock now</button><button class="btn" data-a="vadd">+ Add</button>`)+
+ `<div class="fld" style="max-width:420px"><input id="vq" placeholder="Search passwords" aria-label="Search passwords" value="${esc(vq)}"></div>
+ <div class="seg">${cats.map(c=>`<button data-vcat="${esc(c)}" class="${vcat===c?'on':''}">${c==='all'?'All':esc(c)}</button>`).join('')}</div>
+ <div class="grid"><section class="card c8"><div class="list">${L.map(v=>`<div class="row vrow" style="flex-wrap:wrap"><div class="av">${esc(ini(v.name)||'?')}</div><div class="t clk" data-vedit="${esc(v.id)}"><b>${esc(v.name)}</b><small>${esc(v.user)}</small><small class="pw">${SHOWN.has(v.id)?esc(v.pass):'••••••••••'}</small></div><div class="ta"><button data-vcopy="${esc(v.id)}|user">Copy user</button><button data-vcopy="${esc(v.id)}|pass">Copy password</button><button data-vshow="${esc(v.id)}">${SHOWN.has(v.id)?'Hide':'Show'}</button>${safeUrl(v.url)?`<a href="${esc(v.url)}" target="_blank" rel="noopener">Open</a>`:''}</div></div>`).join('')||`<div class="empty">${VAULT.length?'No match.':'Empty. Add one, or import everything from Google in one go (see the steps on the right).'}</div>`}</div></section>
+ <section class="card c4"><h2>Import from Google</h2><ol style="margin:0;padding-left:20px;font-size:14px;color:var(--mut)"><li>On your laptop open <b>passwords.google.com</b></li><li>Settings (gear) → <b>Export passwords</b> → confirm with your Google password</li><li>Here, tap <b>Import from Google (CSV)</b> and pick the file</li><li><b>Delete the CSV file</b> from Downloads and the Bin — it is not encrypted</li></ol></section>
+ <section class="card c12"><h2>Lock settings</h2>
+  <div class="row"><div class="t"><b>Lock AI Bondhu when it opens</b><small>Master password needed every time, and after 10 minutes without use</small></div><button class="btn sm ${S.lock&&S.lock.on?'':'ghost'}" data-a="vlockon">${S.lock&&S.lock.on?'On':'Off'}</button></div>
+  <div class="row"><div class="t"><b>Voice phrase (second step)</b><small>${S.lock&&S.lock.voice?'Set — asked after the password where the mic is available (Chrome, Claude desktop app)':'Not set'} · checks the words you say, not the sound of your voice</small></div>${DICT?`<button class="btn sm ghost" data-a="venroll">${S.lock&&S.lock.voice?'Change':'Set phrase'}</button>`:'<span class="tag">Mic not available here</span>'}${S.lock&&S.lock.voice?'<button class="btn sm line" data-a="vvoiceoff">Remove</button>':''}</div>
+  <div class="row"><div class="t"><b>Change master password</b><small>Re-encrypts everything with the new password</small></div><button class="btn sm ghost" data-a="vchpw">Change</button></div></section></div>`};
+function enrollMsg(){if(micMode==='enroll1')return listening?'Listening… say your phrase':'';if(micMode==='enroll2')return`Heard “${enroll1}”. Say it once more to confirm.`;return''}
+async function handleVoice(text){const t=normP(text);if(!t){refreshVoiceUI();return}
+ if(micMode==='unlock'){const ok=await sha(S.vault.salt+'|'+t)===S.lock.voice.hash;micMode='ai';
+  if(ok){VOICE_OK=true;vErr='';render();toast('Welcome back')}else{vTries++;if(vTries>=3){relock();vErr='Phrase did not match 3 times. Enter the password again.';render()}else{vErr=`Heard “${text.trim()}” — that did not match (${vTries}/3). Try again.`;render()}}return}
+ if(micMode==='enroll1'){enroll1=text.trim();micMode='enroll2';refreshVoiceUI();return}
+ if(micMode==='enroll2'){if(normP(enroll1)===t){S.lock.voice={hash:await sha(S.vault.salt+'|'+t)};VOICE_OK=true;micMode='ai';enroll1='';save();close();render();toast('Voice phrase saved')}
+  else{micMode='enroll1';enroll1='';refreshVoiceUI();toast('The two did not match — start again')}}}
+function enrollHTML(){const st=micMode==='enroll2'?2:1;return`<h3>Voice phrase</h3><p style="color:var(--mut);margin:0 0 6px">${st===1?'Step 1 of 2 — tap the mic, say your phrase (for example “বন্ধু এটা আমি”), then tap it again to finish.':`Step 2 of 2 — I heard “${esc(enroll1)}”. Tap the mic and say exactly the same again.`}</p>
+ <button type="button" class="mic venr ${listening?'on':''}" data-a="vrec" aria-label="${listening?'Stop':'Record'}">${svgI('mic')}</button><p id="vlive" style="text-align:center;min-height:24px;font-weight:600;margin:0 0 10px">${listening?'Listening… tap again when done':''}</p>
+ <p style="font-size:13px;color:var(--mut);margin:0">It checks the words, not the sound of your voice. Works in Chrome and the Claude desktop app.</p><div class="acts"><button type="button" class="btn line" data-a="close">Cancel</button></div>`}
+function refreshVoiceUI(){const b=document.getElementById('venrBox');if(b&&OV.classList.contains('on')){b.innerHTML=enrollHTML();return}if(document.body.classList.contains('locked'))render()}
+
+/* ================= render ================= */
+function render(){const L=document.getElementById('lock');
+ if(needLock()){document.body.classList.add('locked');M.innerHTML='';L.innerHTML=lockHTML();const p=document.getElementById('mpw');if(p)p.focus();return}
+ document.body.classList.remove('locked');L.innerHTML='';
+ const r=route();shell(r);M.innerHTML=`<div class="view">${(V[r]||V.home)()}</div>`;if(r==='home')drawCF();
+ if(r==='ai'){const i=document.getElementById('aiIn');const live=document.getElementById('live');if(live)live.scrollIntoView({block:'end'});else if(CHAT.length)window.scrollTo(0,document.body.scrollHeight);if(i&&!busy&&window.matchMedia('(min-width:821px)').matches)i.focus()}}
+let lastR=route();
+window.addEventListener('hashchange',()=>{render();const r=route();if(r!==lastR){window.scrollTo(0,0);lastR=r}
+ if(r==='inbox'){if(!S.cache.driveAt)driveSync(true);if(!S.cache.meetAt)meetSync(true)}});
+render();
+setInterval(()=>{if(route()==='home'&&!OV.classList.contains('on'))render()},60000);
+}
+</script>
+</body>
+</html>
