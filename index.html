@@ -253,7 +253,14 @@ const SBURL='https://rxewhhxvmslrczpymcck.supabase.co',SBKEY='sb_publishable_hR8
 const sb=window.supabase.createClient(SBURL,SBKEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'aibondhu-auth'}});
 let uid=null,readyRes;const ready=new Promise(r=>readyRes=r);
 const A=document.getElementById('auth'),$=id=>document.getElementById(id);
-function done(u){uid=u.id;A.classList.add('off');readyRes()}
+let ROLE=null,OWNER_ID=null,PANAME='',base=null,seen=0;
+async function done(u){uid=u.id;try{const{data}=await sb.rpc('my_role');ROLE=data&&data.role||null;PANAME=data&&data.name||''}catch(e){}
+ if(!ROLE){await sb.auth.signOut();uid=null;$('auErr').textContent='This account has no access';return}
+ window.__ROLE=ROLE;window.__PANAME=PANAME;if(ROLE==='pa'){try{localStorage.removeItem('pems_ceo_v1')}catch(e){}}
+ A.classList.add('off');readyRes()}
+const fill=st=>{['tasks','people','events','trips','notes','renewals','docs','accounts','tx','expected','goals','habits'].forEach(k=>{if(!Array.isArray(st[k]))st[k]=[]});st.cache=st.cache||{};st.moneyClean=true;return st};
+async function remote(){if(ROLE==='pa'){const{data,error}=await sb.rpc('pa_get');if(error)throw error;OWNER_ID=data.owner;return fill(data.state)}
+ const{data,error}=await sb.from('app_state').select('state').eq('user_id',uid).maybeSingle();if(error)throw error;return data&&data.state&&Object.keys(data.state).length?data.state:null}
 sb.auth.getSession().then(({data})=>{if(data&&data.session)done(data.session.user)});
 $('auToggle').onclick=()=>{const s=$('auSetup').style.display==='none';$('auSetup').style.display=s?'':'none';$('auForm').style.display=s?'none':'';$('auSub').textContent=s?'Enter the setup code Claude gave you and choose a password':'Sign in to your app';$('auToggle').textContent=s?'Back to sign in':'First time here, or forgot the password?'};
 $('auForm').onsubmit=async e=>{e.preventDefault();$('auErr').textContent='Signing in…';const{data,error}=await sb.auth.signInWithPassword({email:$('auEmail').value.trim(),password:$('auPw').value});if(error){$('auErr').textContent='Wrong email or password';return}$('auPw').value='';done(data.user)};
@@ -261,20 +268,33 @@ $('auSetup').onsubmit=async e=>{e.preventDefault();const p=$('suPw').value;if(p.
  const{data:email,error}=await sb.rpc('owner_setup',{p_code:$('suCode').value.trim(),p_password:p});if(error){$('suErr').textContent=error.message.includes('code')?'That setup code is not valid':error.message;return}
  const r=await sb.auth.signInWithPassword({email,password:p});if(r.error){$('suErr').textContent='Password set — now sign in';return}done(r.data.user)};
 const db={doc(path){return{
- async get(){await ready;if(path==='pems/state'){const{data}=await sb.from('app_state').select('state').eq('user_id',uid).maybeSingle();return data&&data.state&&Object.keys(data.state).length?{state:JSON.stringify(data.state)}:null}
+ async get(){await ready;if(path==='pems/state'){const st=await remote();if(!st)return null;base=st;seen=st._at||0;return{state:JSON.stringify(st)}}
   if(path==='pems/brief'){const{data}=await sb.from('brief').select('text,at').eq('user_id',uid).maybeSingle();return data&&data.text?{text:data.text,at:Date.parse(data.at)}:null}return null},
- async set(v){await ready;if(path!=='pems/state')return;const{error}=await sb.from('app_state').upsert({user_id:uid,state:JSON.parse(v.state),updated_at:new Date().toISOString()});if(error)throw error}}},
+ async set(v){await ready;if(path!=='pems/state')return;let loc=JSON.parse(v.state);
+  if(ROLE==='pa'&&PANAME){const B=new Set((base&&base.tasks||[]).map(t=>t.id));(loc.tasks||[]).forEach(t=>{if(!B.has(t.id)&&!t.by)t.by=PANAME})}
+  let rem=null;try{rem=await remote()}catch(e){}
+  let out=loc;if(rem&&(rem._at||0)>seen&&window.__merge3)out=window.__merge3(base,loc,rem);
+  out._at=Math.max(Date.now(),(rem&&rem._at||0)+1);
+  if(ROLE==='pa'){const{data,error}=await sb.rpc('pa_put',{p:out});if(error)throw error;out._at=Number(data)}
+  else{const{error}=await sb.from('app_state').upsert({user_id:uid,state:out,updated_at:new Date().toISOString()});if(error)throw error}
+  base=out;seen=out._at;if(JSON.stringify(out)!==JSON.stringify(loc))window.dispatchEvent(new CustomEvent('pems-remote',{detail:out}))}}},
  collection(){return{doc(){return{get:async()=>null,set:async()=>{}}}}}};
-async function pull(){if(!uid)return;const{data}=await sb.from('app_state').select('state').eq('user_id',uid).maybeSingle();if(data&&data.state)window.dispatchEvent(new CustomEvent('pems-remote',{detail:data.state}))}
+async function pull(){if(!uid||!ROLE)return;try{const st=await remote();if(st&&(st._at||0)>seen){base=st;seen=st._at||0;window.dispatchEvent(new CustomEvent('pems-remote',{detail:st}))}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+setInterval(()=>{if(document.visibilityState==='visible')pull()},20000);
 let dict=null;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){const h={};let rec=null;dict={start(){rec=new SR();rec.lang='bn-BD';rec.interimResults=true;rec.continuous=true;rec.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)h.f&&h.f({text:t});else h.p&&h.p({text:t})}};rec.onend=()=>h.s&&h.s({state:'idle'});rec.onerror=()=>{};rec.start();h.s&&h.s({state:'listening'});return Promise.resolve()},stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()},onPartial(f){h.p=f},onFinal(f){h.f=f},onState(f){h.s=f}}}
-const docs={async put(id,blob){await ready;const{error}=await sb.storage.from('docs').upload(uid+'/'+id,blob,{contentType:'application/octet-stream',upsert:false});if(error)throw error},
- async get(id){await ready;const{data,error}=await sb.storage.from('docs').download(uid+'/'+id);if(error)throw error;return data},
- async del(id){await ready;const{error}=await sb.storage.from('docs').remove([uid+'/'+id]);if(error)throw error}};window.__docs=docs;
+const dp=(id,pk)=>(ROLE==='pa'?OWNER_ID:uid)+'/'+(pk==='c'?'c':'p')+'/'+id;
+const docs={async put(id,blob,pk){await ready;const{error}=await sb.storage.from('docs').upload(dp(id,pk),blob,{contentType:'application/octet-stream',upsert:false});if(error)throw error},
+ async get(id,pk){await ready;const{data,error}=await sb.storage.from('docs').download(dp(id,pk));if(error)throw error;return data},
+ async del(id,pk){await ready;const{error}=await sb.storage.from('docs').remove([dp(id,pk)]);if(error)throw error},
+ async move(id,a,b){await ready;const{error}=await sb.storage.from('docs').move(dp(id,a),dp(id,b));if(error)throw error}};window.__docs=docs;
+const team={async list(){await ready;const{data,error}=await sb.rpc('pa_list');if(error)throw error;return data||[]},
+ async invite(name,email){await ready;const{data,error}=await sb.rpc('pa_invite',{p_name:name,p_email:email});if(error)throw error;return data},
+ async remove(id){await ready;const{error}=await sb.rpc('pa_remove',{p_id:id});if(error)throw error}};window.__team=team;
 const downloads={async save({filename,data}){const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}};
 window.claude={use:async n=>n==='db'?(await ready,db):n==='dictation'?dict:n==='downloads'?downloads:null};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
 })();
 </script>
 <div class="app">
@@ -323,6 +343,7 @@ docs:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 
 vault:'<rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/>',
 mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
 send:'<path d="M4 12l16-8-6 16-2.5-6.5z"/>'};
+const PA_R=['tasks','calendar','renewals','docs','team','travel','notes'];const isPA=()=>window.__ROLE==='pa';
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 const ROUTES=[['home','Dashboard'],['ai','Ask AI Bondhu'],['tasks','Tasks & delegation'],['calendar','Schedule'],['money','Money'],['inbox','Inbox, files & meetings'],['renewals','Renewals'],['docs','Documents'],['vault','Passwords'],['travel','Travel'],['team','Team'],['notes','Notes & decisions'],['goals','Goals & OKR'],['life','Personal life'],['reports','Weekly report'],['connect','Connections & settings']];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -362,18 +383,30 @@ S=S?migrate(S):sample();
 const setSync=t=>{const e=document.getElementById('syncState');if(e)e.textContent=t};
 const SB_PROJECT='rxewhhxvmslrczpymcck',OWNER='',CLAUDE_URL='https://claude.ai/artifact/6kGQmjXGYGtUqH8oGqPvBc';
 let sbReady=false,sbBusy=false,sbAgain=false;
+const MK=['tasks','people','events','trips','notes','renewals','docs'];
+const jeq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function merge3(base,loc,rem){const out={...loc};for(const k of MK){const L=loc[k]||[],Ra=rem[k]||[];if(!Array.isArray(L)||!Array.isArray(Ra)||[...L,...Ra].some(x=>!x||x.id==null)){continue}
+ const B=new Map(((base&&base[k])||[]).map(x=>[x.id,x])),R=new Map(Ra.map(x=>[x.id,x])),Lm=new Set(L.map(x=>x.id)),res=[];
+ for(const l of L){const b=B.get(l.id),r=R.get(l.id);if(b&&jeq(l,b)){if(r)res.push(r)}else res.push(l)}
+ for(const [id,r] of R){if(Lm.has(id))continue;const b=B.get(id);if(!b||!jeq(r,b))res.push(r)}
+ out[k]=res}return out}
+window.__merge3=merge3;
+let sbBase=null,sbSeen=0;
+
 async function sql(q){const p=await call('Supabase','execute_sql',{project_id:SB_PROJECT,query:q});const t=typeof p==='string'?p:(p&&typeof p.result==='string'?p.result:JSON.stringify(p));const m=t.match(/>\s*(\[[\s\S]*\])\s*<\/untrusted/);return m?JSON.parse(m[1]):(findArr(p)||[])}
 async function sbPull(){if(window.__PWA)return;try{const W=`lower(u.email)='${OWNER}'`;
  const r=await sql(`select (select a.state::text from public.app_state a join auth.users u on u.id=a.user_id where ${W}) as s,(select state::text from public.seed_state where email='${OWNER}') as seed,(select b.text from public.brief b join auth.users u on u.id=b.user_id where ${W}) as btext,(select extract(epoch from b.at)*1000 from public.brief b join auth.users u on u.id=b.user_id where ${W}) as bat`);
  const row=r[0]||{};const raw=row.s||row.seed;
- if(raw){const rs=JSON.parse(raw);if((rs._at||0)>(S._at||0)){S=migrate(rs);try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}flush()}}
+ if(raw){const rs=JSON.parse(raw);sbBase=rs;sbSeen=rs._at||0;if((rs._at||0)>(S._at||0)){S=migrate(rs);try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}flush()}}
  if(row.btext&&(!S.brief||Number(row.bat)>(S.brief.at||0)))S.brief={text:String(row.btext),at:Number(row.bat),src:'scheduled'};
  sbReady=true;render();if(!raw||(JSON.parse(raw)._at||0)<(S._at||0))sbPush()}catch(e){sbReady=true}}
 async function sbPush(){if(window.__PWA||!sbReady)return;if(sbBusy){sbAgain=true;return}sbBusy=true;
- try{const j=JSON.stringify(S);let tag='$sb'+uid()+'$';while(j.includes(tag))tag='$sb'+uid()+'$';
+ try{const rr=await sql(`select a.state::text as s from public.app_state a join auth.users u on u.id=a.user_id where lower(u.email)='${OWNER}'`);const rem=rr[0]&&rr[0].s?JSON.parse(rr[0].s):null;
+  if(rem&&(rem._at||0)>sbSeen){const m=merge3(sbBase,S,rem);if(!jeq(m,S)){S=migrate(m);S._at=Date.now();try{localStorage.setItem(LK,JSON.stringify(S))}catch(x){}render()}}
+  const j=JSON.stringify(S);let tag='$sb'+uid()+'$';while(j.includes(tag))tag='$sb'+uid()+'$';
   await sql(`insert into public.seed_state(email,state,at) values ('${OWNER}',${tag}${j}${tag}::jsonb,now()) on conflict(email) do update set state=excluded.state,at=now();
 insert into public.app_state(user_id,state,updated_at) select id,${tag}${j}${tag}::jsonb,now() from auth.users where lower(email)='${OWNER}' on conflict(user_id) do update set state=excluded.state,updated_at=now(),rev=public.app_state.rev+1 where coalesce((public.app_state.state->>'_at')::bigint,0)<=coalesce((excluded.state->>'_at')::bigint,0);`);
-  setSync('Synced · phone app too')}catch(e){}
+  sbBase=JSON.parse(j);sbSeen=S._at||0;setSync('Synced · phone app too')}catch(e){}
  sbBusy=false;if(sbAgain){sbAgain=false;sbPush()}}
 window.addEventListener('pems-remote',e=>{const st=e.detail;if(st&&(st._at||0)>(S._at||0)){S=migrate(st);try{localStorage.setItem(LK,JSON.stringify(S))}catch(x){}render()}});
 async function flush(){if(!ref)return;if(saving){pending=true;return}saving=true;
@@ -523,16 +556,17 @@ async function pdfFrom(html,filename){const dl=await use('downloads');if(!dl){to
   await dl.save({filename,data:pdf.output('blob')});toast('PDF ready')}catch(e){toast('PDF could not be made: '+(e&&e.code||'try again'))}}
 
 /* ================= shell ================= */
-function shell(r){document.getElementById('nav').innerHTML=ROUTES.map(([k,l])=>`<a href="#${k}" class="${k===r?'on':''} ${k==='ai'?'ai':''}">${svgI(k)}${l}</a>`).join('');
- const inMore=!['home','tasks','ai','calendar'].includes(r);
- document.getElementById('tabs').innerHTML=[['home','Home'],['tasks','Tasks'],['ai','Ask AI'],['calendar','Schedule'],['more','More']].map(([k,l])=>k==='ai'?`<a href="#ai" class="mid ${r==='ai'?'on':''}"><span>${svgI('ai')}</span>${l}</a>`:`<a href="#${k}" class="${(k===r||(k==='more'&&inMore))?'on':''}">${svgI(k)}${l}</a>`).join('');
+const RT=()=>isPA()?ROUTES.filter(r=>PA_R.includes(r[0])):ROUTES;
+function shell(r){const qx=document.querySelector('[data-q="tx"]');if(qx)qx.style.display=isPA()?'none':'';document.getElementById('nav').innerHTML=RT().map(([k,l])=>`<a href="#${k}" class="${k===r?'on':''} ${k==='ai'?'ai':''}">${svgI(k)}${l}</a>`).join('');
+ const TB=isPA()?[['tasks','Tasks'],['calendar','Schedule'],['docs','Documents'],['renewals','Renewals'],['more','More']]:[['home','Home'],['tasks','Tasks'],['ai','Ask AI'],['calendar','Schedule'],['more','More']];const inMore=!TB.some(x=>x[0]===r&&x[0]!=='more');
+ document.getElementById('tabs').innerHTML=TB.map(([k,l])=>k==='ai'?`<a href="#ai" class="mid ${r==='ai'?'on':''}"><span>${svgI('ai')}</span>${l}</a>`:`<a href="#${k}" class="${(k===r||(k==='more'&&inMore))?'on':''}">${svgI(k)}${l}</a>`).join('');
  document.getElementById('fab').style.display=r==='ai'?'none':''}
-const route=()=>{const h=(location.hash||'#home').slice(1);return ROUTES.some(r=>r[0]===h)||h==='more'?h:'home'};
+const route=()=>{const d=isPA()?'tasks':'home';const h=(location.hash||'#'+d).slice(1);return RT().some(r=>r[0]===h)||h==='more'?h:d};
 const M=document.getElementById('main');
 function head(t,sub,btn=''){return`<div class="top"><div style="flex:1 1 260px"><h1>${t}</h1>${sub?`<p>${sub}</p>`:''}</div>${btn}</div>`+(S.sample?`<div class="banner"><span>Tasks, money and team here are sample data. Renewals are real — found in your Gmail. </span><button class="btn sm ghost" data-a="clear">Start fresh (keep renewals)</button></div>`:'')}
 const taskActs=t=>{const p=person(t.owner);const msg=`Assalamu Alaikum ${p.name.split(' ').slice(-1)[0]},\nTask: ${t.title}${t.due?`\nDeadline: ${fmtD(t.due)}`:''}${t.note?`\nNote: ${t.note}`:''}\n— ${S.settings.name}, Abhijan Group Limited`;const wl=t.owner!=='me'&&p.phone?waLink(p.phone,msg):'';
  return`<div class="ta">${wl?`<a class="wa" href="${esc(wl)}" target="_blank" rel="noopener">WhatsApp</a>`:t.owner!=='me'?`<button data-edit="person:${t.owner}">Add WhatsApp no.</button>`:''}${t.due?`<button data-rem="${t.id}">Remind on phone</button>`:''}</div>`};
-const taskRow=t=>{const p=person(t.owner);return`<div class="row"><button class="chk ${t.status==='done'?'on':''}" data-done="${t.id}" aria-label="Mark done">${t.status==='done'?'✓':''}</button><div class="t clk" data-edit="task:${t.id}"><b>${esc(t.title)}</b><small>${t.owner==='me'?'You':'→ '+esc(p.name)} · ${esc(t.area||'')} ${t.due?'· '+dueTxt(t):''}</small></div><span class="tag ${t.prio}">${t.prio==='high'?'High':t.prio==='med'?'Medium':'Low'}</span></div>`};
+const taskRow=t=>{const p=person(t.owner);return`<div class="row"><button class="chk ${t.status==='done'?'on':''}" data-done="${t.id}" aria-label="Mark done">${t.status==='done'?'✓':''}</button><div class="t clk" data-edit="task:${t.id}"><b>${esc(t.title)}</b><small>${t.owner==='me'?(isPA()?'CEO':'You'):'→ '+esc(p.name)} · ${esc(t.area||'')} ${t.due?'· '+dueTxt(t):''}${t.by?' · added by '+esc(t.by):''}</small></div><span class="tag ${t.prio}">${t.prio==='high'?'High':t.prio==='med'?'Medium':'Low'}</span></div>`};
 const ago=ts=>{if(!ts)return'never';const m=Math.round((Date.now()-ts)/60e3);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 
 /* ================= Day ring ================= */
@@ -660,7 +694,7 @@ V.travel=()=>head('Travel','Trips between Kuala Lumpur, Dhaka and anywhere else 
  <div class="bar" style="margin:10px 0 6px"><i style="width:${t.checklist.length?done/t.checklist.length*100:0}%"></i></div><div class="list">${t.checklist.map((c,i)=>`<div class="row"><button class="chk ${c.d?'on':''}" data-tck="${t.id}|${i}" aria-label="Toggle">${c.d?'✓':''}</button><div class="t">${esc(c.t)}</div></div>`).join('')}</div>
  <form class="two" data-addck="${t.id}" style="margin-top:8px;grid-template-columns:minmax(0,1fr) auto"><div class="fld" style="margin:0"><input name="ck" placeholder="Add checklist item" aria-label="Checklist item"></div><button class="btn ghost">Add</button></form></section>`}).join('')||'<div class="card c12 empty">No trips yet. Add one or ask the AI to plan it.</div>'}</div>`;
 
-V.team=()=>head('Team','Your people and what each one is carrying.',`<button class="btn" data-new="person">+ Person</button>`)+`<div class="ng">${S.people.map(p=>{const ts=openTasks().filter(t=>t.owner===p.id);const od=ts.filter(t=>t.due&&daysTo(t.due)<0).length;const wl=p.phone?waLink(p.phone,`Assalamu Alaikum ${p.name.split(' ').slice(-1)[0]}, your open tasks:\n`+ts.map(t=>`• ${t.title}${t.due?' ('+fmtD(t.due)+')':''}`).join('\n')):'';return`<div class="note clk" data-edit="person:${p.id}" role="button" tabindex="0"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="av">${esc(ini(p.name))}</div><div><b style="margin:0">${esc(p.name)}</b><span style="font-size:13px;color:var(--mut)">${esc(p.role)}</span></div></div><p>${ts.length} open task${ts.length===1?'':'s'}${od?` · <span class="od">${od} late</span>`:''}</p><div class="ta">${wl?`<a class="wa" href="${esc(wl)}" target="_blank" rel="noopener">Send tasks on WhatsApp</a>`:'<span style="font-size:13px;color:var(--mut)">Add a WhatsApp number to message</span>'}</div></div>`}).join('')||'<div class="empty">Add your staff to start delegating.</div>'}</div>`;
+V.team=()=>head('Team','Your people and what each one is carrying.',`<button class="btn" data-new="person">+ Person</button>`)+`<div class="ng">${S.people.map(p=>{const ts=openTasks().filter(t=>t.owner===p.id);const od=ts.filter(t=>t.due&&daysTo(t.due)<0).length;const wl=p.phone?waLink(p.phone,`Assalamu Alaikum ${p.name.split(' ').slice(-1)[0]}, your open tasks:\n`+ts.map(t=>`• ${t.title}${t.due?' ('+fmtD(t.due)+')':''}`).join('\n')):'';return`<div class="note clk" data-edit="person:${p.id}" role="button" tabindex="0"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="av">${esc(ini(p.name))}</div><div><b style="margin:0">${esc(p.name)}</b><span style="font-size:13px;color:var(--mut)">${esc(p.role)}</span></div></div><p>${ts.length} open task${ts.length===1?'':'s'}${od?` · <span class="od">${od} late</span>`:''}</p><div class="ta">${wl?`<a class="wa" href="${esc(wl)}" target="_blank" rel="noopener">Send tasks on WhatsApp</a>`:'<span style="font-size:13px;color:var(--mut)">Add a WhatsApp number to message</span>'}</div></div>`}).join('')||'<div class="empty">Add your staff to start delegating.</div>'}</div>`+paCard();
 
 V.notes=()=>head('Notes & decisions','Meeting notes, ideas, decisions and saved AI reports — searchable.',`<button class="btn" data-new="note">+ Note</button>`)+`<div class="fld" style="max-width:420px"><input id="nq" placeholder="Search notes" aria-label="Search notes" value="${esc(window._nq||'')}"></div><div class="ng">${S.notes.filter(n=>!window._nq||(n.title+n.body+n.tag).toLowerCase().includes(window._nq.toLowerCase())).sort((a,b)=>(b.pin-a.pin)||b.date.localeCompare(a.date)).map(n=>`<button class="note" data-edit="note:${n.id}"><span class="tag" style="float:right">${n.pin?'Pinned · ':''}${esc(n.tag)}</span><b>${esc(n.title)}</b><p>${esc(n.body)}</p><p style="margin-top:8px;font-size:12px">${fmtD(n.date)}</p></button>`).join('')||'<div class="empty">No notes found.</div>'}</div>`;
 
@@ -702,7 +736,7 @@ V.connect=()=>{const C=[
  <section class="card c12"><h2>Settings</h2><div class="two"><div class="fld"><label for="sName">Your name</label><input id="sName" value="${esc(S.settings.name)}"></div><div class="fld"><label for="sRate">1 MYR = how many BDT</label><input id="sRate" type="number" step="0.1" value="${S.settings.rate}"></div><div class="fld"><label for="sUsd">1 USD = how many BDT</label><input id="sUsd" type="number" step="0.1" value="${S.settings.usd}"></div><div class="fld"><label for="sDs">Working day starts</label><input id="sDs" type="time" value="${S.settings.dayStart}"></div><div class="fld"><label for="sDe">Working day ends</label><input id="sDe" type="time" value="${S.settings.dayEnd}"></div></div>
  <div class="acts" style="justify-content:flex-start"><button class="btn" data-a="saveset">Save settings</button><button class="btn line" data-a="copy">Copy backup</button><button class="btn line" data-a="import">Restore backup</button>${INSTALL?'<button class="btn line" data-a="install">Install on computer</button>':''}<button class="btn line" data-a="clear" style="color:var(--bad)">Clear sample data</button></div></section></div>`};
 
-V.more=()=>head('More')+`<div class="ng">${ROUTES.filter(r=>!['home','tasks','ai','calendar'].includes(r[0])).map(([k,l])=>`<a class="note" href="#${k}" style="text-decoration:none;color:inherit;display:flex;gap:12px;align-items:center"><span class="av">${svgI(k)}</span><b style="margin:0">${l}</b></a>`).join('')}</div>`;
+V.more=()=>head('More')+`<div class="ng">${RT().filter(r=>!(isPA()?['tasks','calendar','docs','renewals']:['home','tasks','ai','calendar']).includes(r[0])).map(([k,l])=>`<a class="note" href="#${k}" style="text-decoration:none;color:inherit;display:flex;gap:12px;align-items:center"><span class="av">${svgI(k)}</span><b style="margin:0">${l}</b></a>`).join('')}</div>`;
 
 /* ================= forms ================= */
 const ppl=()=>[['me','Me (Founder & CEO)'],...S.people.map(p=>[p.id,p.name])];
@@ -773,7 +807,7 @@ document.addEventListener('submit',async e=>{const id=e.target.id;
    if(voice){S.lock.voice=null;toast('Password changed — set your voice phrase again')}else toast('Master password changed');save();close();render()}catch(err){toast('Current password is wrong')}return}
  if(e.target.id==='aiForm'){e.preventDefault();const i=document.getElementById('aiIn');const v=i.value;window._draft='';i.value='';ask(v);return}
  const ck=e.target.closest('[data-addck]');if(ck){e.preventDefault();const t=S.trips.find(x=>x.id===ck.dataset.addck);const v=ck.elements.ck.value.trim();if(t&&v){t.checklist.push({t:v,d:false});save();render()}}});
-document.addEventListener('click',e=>{const t=e.target;if(docClick(t))return;
+document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t))return;
  const q=document.getElementById('qa');
  if(t.closest('#fab')){q.classList.toggle('on');return}
  const qb=t.closest('[data-q]');if(qb){q.classList.remove('on');openForm(qb.dataset.q);return}
@@ -935,29 +969,32 @@ function openDocForm(id){const d=id?DOCS().find(x=>x.id===id):null;close();
  SH.innerHTML=`<h3>${d?'Edit document':'Add document'}</h3><div id="dfrm" data-id="${d?esc(d.id):''}">
  ${d?'':`<div class="fld"><label for="d_file">File — PDF, photo or Office file (max 50 MB)</label><input id="d_file" type="file" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"></div>`}
  <div class="fld"><label for="d_name">Name</label><input id="d_name" value="${esc(d?d.name:'')}" placeholder="e.g. Trade licence 2026"></div>
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="fld"><label for="d_cat">Group</label><select id="d_cat">${DCATS.map(([k,l])=>`<option value="${k}" ${(d?d.cat:dcat==='personal'?'personal':'company')===k?'selected':''}>${l}</option>`).join('')}</select></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="fld"><label for="d_cat">Group</label><select id="d_cat" ${isPA()?'disabled':''}>${(isPA()?DCATS.filter(c=>c[0]==='company'):DCATS).map(([k,l])=>`<option value="${k}" ${(d?d.cat:dcat==='personal'?'personal':'company')===k?'selected':''}>${l}</option>`).join('')}</select></div>
  <div class="fld"><label for="d_exp">Expiry date (optional)</label><input id="d_exp" type="date" value="${esc(d&&d.exp||'')}"></div></div>
  <div class="fld"><label for="d_note">Note</label><textarea id="d_note">${esc(d?d.note:'')}</textarea></div>
- ${d?'':`<label class="chk"><input type="checkbox" id="d_enc"><span><b>Extra lock</b> — encrypt with your master password before upload. Use for passport, NID, bank papers.${S.vault?(KEY?'':' Unlock Passwords first.'):' Create a Passwords vault first.'}</span></label>`}
+ ${d||isPA()?'':`<label class="chk"><input type="checkbox" id="d_enc"><span><b>Extra lock</b> — encrypt with your master password before upload. Use for passport, NID, bank papers.${S.vault?(KEY?'':' Unlock Passwords first.'):' Create a Passwords vault first.'}</span></label>`}
  <div class="od" id="dErr" style="min-height:20px;font-size:14px"></div>
  <div class="acts"><button type="button" class="btn line" data-a="close">Cancel</button><button type="button" class="btn" id="dSave" data-dsave="1">${d?'Save':'Upload'}</button></div></div>`;OV.classList.add('on')}
 async function saveDoc(){const g=i=>document.getElementById(i);const box=g('dfrm');if(!box)return;const er=g('dErr');
- const o={name:g('d_name').value.trim(),cat:g('d_cat').value,exp:g('d_exp').value,note:g('d_note').value};
- const id=box.dataset.id;if(id){const d=DOCS().find(x=>x.id===id);if(!d)return;if(!o.name){er.textContent='Give it a name';return}Object.assign(d,o);syncDocRen(d);save();close();render();toast('Saved');return}
+ const o={name:g('d_name').value.trim(),cat:isPA()?'company':g('d_cat').value,exp:g('d_exp').value,note:g('d_note').value};
+ const id=box.dataset.id;if(id){const d=DOCS().find(x=>x.id===id);if(!d)return;if(!o.name){er.textContent='Give it a name';return}
+  const npk=o.cat==='company'?'c':'p',opk=d.pk||'p';if(npk!==opk){if(!window.__docs){er.textContent='Change the group in the AI Bondhu app';return}try{er.textContent='Moving…';await window.__docs.move(d.id,opk,npk);o.pk=npk}catch(e){er.textContent='Could not move the file — try again';return}}
+  Object.assign(d,o);syncDocRen(d);save();close();render();toast('Saved');return}
  const f=g('d_file').files[0];if(!f){er.textContent='Choose a file first';return}if(f.size>50*1048576){er.textContent='This file is over 50 MB';return}
  if(!window.__docs){er.textContent='Uploads work in the AI Bondhu app on your phone or laptop';return}
- const encOn=g('d_enc').checked;if(encOn&&!KEY){er.textContent=S.vault?'Unlock Passwords first, then try again':'Create a Passwords vault first';return}
+ const encOn=!!(g('d_enc')&&g('d_enc').checked);if(encOn&&!KEY){er.textContent=S.vault?'Unlock Passwords first, then try again':'Create a Passwords vault first';return}
  if(!o.name)o.name=f.name.replace(/\.[^.]+$/,'');const btn=g('dSave');btn.disabled=true;er.textContent='Uploading…';
  try{const did=uid()+uid();let body=f,iv=null;
   if(encOn){const k=await docKey();const ivb=crypto.getRandomValues(new Uint8Array(12));body=new Blob([await crypto.subtle.encrypt({name:'AES-GCM',iv:ivb},k,await f.arrayBuffer())]);iv=b64(ivb)}
-  await window.__docs.put(did,body);
-  const d={id:did,...o,file:f.name,type:f.type||'application/octet-stream',size:f.size,enc:encOn,iv,at:TODAY()};DOCS().push(d);syncDocRen(d);save();close();render();toast(o.exp?'Document saved — expiry added to Renewals':'Document saved')}
+  await window.__docs.put(did,body,o.cat==='company'?'c':'p');
+  const d={id:did,...o,pk:o.cat==='company'?'c':'p',file:f.name,type:f.type||'application/octet-stream',size:f.size,enc:encOn,iv,at:TODAY()};DOCS().push(d);syncDocRen(d);save();close();render();toast(o.exp?'Document saved — expiry added to Renewals':'Document saved')}
  catch(e){btn.disabled=false;er.textContent='Upload failed — check your internet and try again'}}
-async function docBlob(d){const raw=await window.__docs.get(d.id);
+async function docBlob(d){const raw=await window.__docs.get(d.id,d.pk||'p');
  if(d.enc){const k=await docKey();return new Blob([await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(d.iv)},k,await raw.arrayBuffer())],{type:d.type})}
  return new Blob([raw],{type:d.type})}
 async function openDoc(id){const d=DOCS().find(x=>x.id===id);if(!d)return;
  if(!window.__docs){toast('Open files in the AI Bondhu app on your phone or laptop');return}
+ if(d.enc&&isPA()){toast('This one has the CEO’s extra lock — only he can open it');return}
  if(d.enc&&!KEY){toast('This one has the extra lock — unlock Passwords first');location.hash='#vault';return}
  close();SH.innerHTML=`<h3>${esc(d.name)}</h3><p style="margin:-4px 0 12px;color:var(--mut);font-size:14px">${dLabel(d.cat)} · ${fsz(d.size)} · ${esc(d.file||'')}${d.exp?' · expires '+fmtD(d.exp):''}${d.enc?' · extra lock':''}</p>${d.note?`<p style="margin:0 0 12px;font-size:14px">${esc(d.note)}</p>`:''}
  <div id="dview" class="dview"><p>Opening…</p></div>
@@ -968,7 +1005,7 @@ async function openDoc(id){const d=DOCS().find(x=>x.id===id);if(!d)return;
 async function shareDoc(id){const d=DOCS().find(x=>x.id===id);if(!d)return;try{const b=await docBlob(d);const fn=d.file||d.name;const file=new File([b],fn,{type:d.type});
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:d.name})}catch(e){}return}
  const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}catch(e){toast('Could not get the file — try again')}}
-async function delDoc(id){try{await window.__docs.del(id)}catch(e){}S.docs=DOCS().filter(x=>x.id!==id);S.renewals=S.renewals.filter(r=>r.docId!==id);save();close();render();toast('Document deleted')}
+async function delDoc(id){const dd=DOCS().find(x=>x.id===id);try{await window.__docs.del(id,dd&&dd.pk||'p')}catch(e){}S.docs=DOCS().filter(x=>x.id!==id);S.renewals=S.renewals.filter(r=>r.docId!==id);save();close();render();toast('Document deleted')}
 function docClick(t){
  const a=t.closest('[data-a="dadd"]');if(a){openDocForm();return true}
  if(t.closest('[data-dsave]')){saveDoc();return true}
@@ -983,14 +1020,34 @@ V.docs=()=>{const all=DOCS();const q=dq.toLowerCase();
  const used=all.reduce((s,d)=>s+(d.size||0),0);const pc=Math.min(100,used/1073741824*100);
  const soon=all.filter(d=>d.exp&&daysTo(d.exp)<=90).sort((a,b)=>a.exp.localeCompare(b.exp));
  const tg=d=>{if(!d.exp)return'';const n=daysTo(d.exp);return`<span class="tag ${n<0?'overdue':n<=60?'soon':''}">${n<0?'Expired':n===0?'Today':n<=60?'In '+n+' days':'Valid'}</span>`};
- return head('Documents','Company and personal papers in one place — stored online, only you can open them.',window.__PWA?`<button class="btn" data-a="dadd">+ Add document</button>`:'')+
+ return head('Documents',isPA()?'Company papers — upload, find and share them.':'Company and personal papers in one place — stored online, only you can open them.',window.__PWA?`<button class="btn" data-a="dadd">+ Add document</button>`:'')+
  (window.__PWA?'':`<div class="banner"><span>Upload and open files in the AI Bondhu app on your phone or laptop. The list here stays in sync.</span></div>`)+
  `<div class="fld" style="max-width:420px"><input id="dq" placeholder="Search documents" aria-label="Search documents" value="${esc(dq)}"></div>
- <div class="seg">${[['all','All'],...DCATS].map(([k,l])=>`<button data-dcat="${k}" class="${dcat===k?'on':''}">${l} · ${k==='all'?all.length:all.filter(d=>d.cat===k).length}</button>`).join('')}</div>
+ <div class="seg">${isPA()?'':[['all','All'],...DCATS].map(([k,l])=>`<button data-dcat="${k}" class="${dcat===k?'on':''}">${l} · ${k==='all'?all.length:all.filter(d=>d.cat===k).length}</button>`).join('')}</div>
  <div class="grid"><section class="card c8"><div class="list">${L.map(d=>`<div class="row clk" data-dopen="${esc(d.id)}" role="button" tabindex="0"><div class="av fi">${dKind(d.type)}</div><div class="t"><b>${esc(d.name)}</b><small>${dLabel(d.cat)} · ${fsz(d.size)} · added ${fmtD(d.at)}${d.exp?' · expires '+fmtD(d.exp):''}${d.enc?' · extra lock':''}</small></div>${tg(d)}</div>`).join('')||`<div class="empty">${all.length?'Nothing matches.':'No documents yet. Tap “+ Add document” to upload your first one — a PDF, or a photo straight from the camera.'}</div>`}</div></section>
  <section class="card c4"><h2>Storage</h2><div class="bar"><i style="width:${Math.max(pc,used?1:0).toFixed(1)}%"></i></div><p style="margin:8px 0 0;font-size:14px;color:var(--mut)">${fsz(used)} of 1 GB used · ${all.length} file${all.length===1?'':'s'}</p>
  <h2 style="margin-top:20px">Expiring soon</h2><div class="list">${soon.map(d=>`<div class="row clk" data-dopen="${esc(d.id)}"><div class="t"><b>${esc(d.name)}</b><small>${fmtD(d.exp)}</small></div>${tg(d)}</div>`).join('')||'<div class="empty">Nothing expires in the next 90 days.</div>'}</div></section></div>`};
 
+
+let PAS=null,PACODE=null;
+async function loadPAs(){if(!window.__team||isPA())return;try{PAS=await window.__team.list()}catch(e){PAS=[]}if(route()==='team')render()}
+function paCard(){if(isPA())return'';if(!window.__team)return`<section class="card" style="margin-top:16px"><h2>Assistant access</h2><p style="margin:0;color:var(--mut);font-size:14px">Add or remove your assistant from the AI Bondhu app on your phone or laptop.</p></section>`;
+ if(PAS===null){loadPAs();PAS=[]}
+ return`<section class="card" style="margin-top:16px"><h2>Assistant access<span class="sp"></span><button class="btn sm" data-a="painv">+ Add assistant</button></h2>
+ <p style="margin:0 0 10px;color:var(--mut);font-size:14px">Your assistant sees Tasks, Schedule, Renewals, Company documents, Team, Travel and Notes. Never Money, Passwords, personal documents, Goals or Personal life.</p>
+ ${PACODE?`<div class="banner" style="flex-direction:column;align-items:flex-start"><b>Setup code for ${esc(PACODE.name)}: <span style="font-size:20px;letter-spacing:.04em">${esc(PACODE.code)}</span></b><span>Send this with the link. On the sign-in screen they tap “First time here, or forgot the password?”, enter the code and choose their own password. Valid 7 days, works once.</span>${PACODE.wa?`<a class="wa" href="${esc(PACODE.wa)}" target="_blank" rel="noopener">Send on WhatsApp</a>`:''}</div>`:''}
+ <div class="list">${PAS.map(m=>`<div class="row"><div class="av">${esc(ini(m.name))}</div><div class="t"><b>${esc(m.name)}</b><small>${esc(m.email)} · ${m.joined?'Signed in':'Invited — not signed in yet'}</small></div><button class="btn sm ghost" data-pacode="${esc(m.email)}" data-paname="${esc(m.name)}">New code</button><button class="btn sm del" data-parm="${esc(m.id)}">Remove</button></div>`).join('')||'<div class="empty">No assistant yet.</div>'}</div></section>`}
+function paForm(){close();SH.innerHTML=`<h3>Add assistant</h3><div id="pafrm"><div class="fld"><label for="pa_name">Name</label><input id="pa_name"></div><div class="fld"><label for="pa_email">Their email (they sign in with it)</label><input id="pa_email" type="email"></div><div class="fld"><label for="pa_wa">WhatsApp number (optional, to send the code)</label><input id="pa_wa" inputmode="tel" placeholder="+880…"></div><div class="od" id="paErr" style="min-height:20px;font-size:14px"></div><div class="acts"><button type="button" class="btn line" data-a="close">Cancel</button><button type="button" class="btn" data-pasave="1">Create access</button></div></div>`;OV.classList.add('on')}
+async function paInvite(name,email,wa){const code=await window.__team.invite(name,email);const link=location.origin+location.pathname;
+ PACODE={name,code,wa:wa?waLink(wa,`Assalamu Alaikum ${name}, here is your access to AI Bondhu.\n1) Open ${link}\n2) Tap "First time here, or forgot the password?"\n3) Setup code: ${code}\n4) Choose your own password.\nThe code works once and expires in 7 days.`):''};PAS=null;render()}
+function paClick(t){
+ if(t.closest('[data-a="painv"]')){paForm();return true}
+ if(t.closest('[data-pasave]')){const g=i=>document.getElementById(i).value.trim();const n=g('pa_name'),em=g('pa_email'),wa=g('pa_wa');const er=document.getElementById('paErr');
+  if(!n||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){er.textContent='Name and a valid email are needed';return true}er.textContent='Creating…';
+  paInvite(n,em,wa).then(()=>{close();toast('Assistant added — send them the setup code')}).catch(e=>{er.textContent=String(e&&e.message||'Could not create access')});return true}
+ const pc=t.closest('[data-pacode]');if(pc){paInvite(pc.dataset.paname,pc.dataset.pacode,'').then(()=>toast('New setup code made')).catch(()=>toast('Could not make a code'));return true}
+ const pr=t.closest('[data-parm]');if(pr){if(pr.dataset.sure){window.__team.remove(pr.dataset.parm).then(()=>{PAS=null;PACODE=null;render();toast('Assistant removed — their access is closed')}).catch(()=>toast('Could not remove — try again'))}else{pr.dataset.sure='1';pr.textContent='Tap again to remove';setTimeout(()=>{if(pr.isConnected){delete pr.dataset.sure;pr.textContent='Remove'}},4000)}return true}
+ return false}
 /* ================= render ================= */
 function render(){const L=document.getElementById('lock');
  if(needLock()){document.body.classList.add('locked');M.innerHTML='';L.innerHTML=lockHTML();const p=document.getElementById('mpw');if(p)p.focus();return}
