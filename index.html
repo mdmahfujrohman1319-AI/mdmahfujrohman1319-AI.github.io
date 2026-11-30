@@ -217,6 +217,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .lk a,.lk .lnk{color:#9CE9E2;font-size:14px;background:none;border:0;text-decoration:underline;margin-top:14px;display:inline-block}
 .pw{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em;overflow-wrap:anywhere}
 .vrow .ta{margin-top:0}
+.vrow .t{flex:1 1 0;min-width:0}.vrow .t b,.vrow .t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.vrow .ta{flex:0 0 auto;flex-wrap:nowrap}
+@media (max-width:700px){.vrow .t{flex:1 1 calc(100% - 60px)}.vrow .ta{flex:1 1 100%;padding-left:52px;gap:8px}.vrow .ta .btn{flex:1 1 0;min-width:0;padding-inline:8px;font-size:13px}}
+.row .t small{overflow-wrap:anywhere}.mrow .t b{overflow-wrap:break-word}
 .pwin{display:flex;gap:6px}.pwin input{flex:1}
 /* report (fixed colours for PDF) */
 .rep{background:#fff;color:#041F4E;border-radius:18px;padding:28px;border:1px solid #D3E8E6;font-size:14px}
