@@ -104,6 +104,7 @@ main{padding:clamp(18px,3vw,36px) clamp(14px,3vw,40px) 120px;max-width:1320px;wi
 .mrow{transition:transform .2s,opacity .2s;touch-action:pan-y}.mact{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.mx{border:0;background:var(--soft);color:var(--mut);width:34px;height:34px;border-radius:10px;font-size:20px;line-height:1;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 12px 5px 5px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}.chip .av{width:26px;height:26px;font-size:11px}.chip.on{background:var(--teal);border-color:var(--teal);color:#fff}.chip.add{padding:6px 12px;color:var(--teal)}
 .addacc{border:2px dashed var(--line);background:transparent;cursor:pointer;color:var(--teal);font:inherit;text-align:left}.addacc .v{color:var(--teal)}
+.evdone .t b{text-decoration:line-through;color:var(--mut)}
 .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--ink);white-space:nowrap}
 .tag.high,.tag.lapsed,.tag.overdue{background:light-dark(#FDE3E8,#4A1625);color:var(--bad)}
 .tag.med,.tag.check,.tag.pending,.tag.soon{background:light-dark(#FDF0DC,#45300F);color:var(--warn)}
@@ -328,6 +329,7 @@ const gmcp={async callTool(server,tool,i){
   return gFetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
  throw{code:'unavailable'}}};
 window.__google={on:()=>!!localStorage.getItem('aib-gconn'),email:()=>localStorage.getItem('aib-gemail')||'',connect:()=>gAuth(false),
+ async delEvent(id){const t=gTok();if(!t)throw new Error('no token');const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/'+encodeURIComponent(id)+'?sendUpdates=all',{method:'DELETE',headers:{Authorization:'Bearer '+t}});if(!r.ok&&r.status!==410&&r.status!==404)throw new Error('Google '+r.status)},
  disconnect(){const t=gTok();if(t)fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t),{method:'POST'}).catch(()=>{});['aib-gconn',GK,'aib-gemail','aib-gfail'].forEach(k=>localStorage.removeItem(k))}};
 if(gTok()&&!localStorage.getItem('aib-gemail'))gFetch('https://www.googleapis.com/oauth2/v3/userinfo').then(u=>{if(u&&u.email)localStorage.setItem('aib-gemail',u.email)}).catch(()=>{});
 const db={doc(path){return{
@@ -506,7 +508,8 @@ const prioN=p=>p==='high'?0:p==='med'?1:2;
 const dueTxt=t=>{if(!t.due)return'';const n=daysTo(t.due);return n<0?`<span class="od">${-n}d overdue</span>`:n===0?'<span class="od">Today</span>':n===1?'Tomorrow':fmtD(t.due)};
 const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);if(/^01\d{9}$/.test(d))d='88'+d;else if(/^0\d{8,10}$/.test(d))d='6'+d;return d};
 const waLink=(phone,text)=>{const n=waNum(phone);return n?`https://wa.me/${n}?text=${encodeURIComponent(text)}`:''};
-function dayEvents(date){const loc=S.events.filter(e=>e.date===date).map(e=>({...e,src:'pems'}));return[...loc,...G.filter(e=>e.date===date)].sort((a,b)=>mins(a.start)-mins(b.start))}
+function dayEvents(date){const hide=new Set(S.evHide||[]);const loc=S.events.filter(e=>e.date===date).map(e=>({...e,src:'pems'}));const mine=new Set(loc.filter(e=>e.gid).map(e=>'g'+e.gid));return[...loc,...G.filter(e=>e.date===date&&!hide.has(e.id)&&!mine.has(e.id))].sort((a,b)=>mins(a.start)-mins(b.start))}
+const evDone=id=>(S.evDone||[]).includes(id);
 function freeSlots(date){const st=mins(S.settings.dayStart),en=mins(S.settings.dayEnd);let cur=st;
  if(date===TODAY()){const n=new Date();cur=Math.max(st,Math.ceil((n.getHours()*60+n.getMinutes())/15)*15)}
  const out=[];for(const e of dayEvents(date)){const a=mins(e.start),b=mins(e.end||e.start);if(a-cur>=30)out.push([cur,a]);cur=Math.max(cur,b)}
@@ -539,7 +542,7 @@ async function gSync(quiet){gState='loading';if(!quiet)render();
   gState='ok';S.cache.gcal=G.slice(0,120);S.cache.gcalAt=Date.now();save(true);if(!quiet)toast(`Google Calendar: ${G.length} events`)}catch(err){if(S.cache.gcal&&S.cache.gcal.length){G=S.cache.gcal;gState='cached'}else gState='err';if(!quiet&&!window.__PWA)toast('Could not reach Google Calendar')}render()}
 async function gCreate(o,emails){try{const att=(emails||'').split(',').map(s=>s.trim()).filter(s=>/^[^@\s]+@[^@\s]+$/.test(s)).map(email=>({email}));
   const res=await call('Google Calendar','create_event',{summary:o.title,startTime:`${o.date}T${o.start}:00`,endTime:`${o.date}T${o.end||o.start}:00`,addGoogleMeetUrl:true,attendees:att,description:'Created from AI Bondhu'});
-  const lk=safeUrl((JSON.stringify(res).match(/https:\/\/meet\.google\.com\/[a-z\-]+/)||[''])[0]);if(o&&o.id){const ev=S.events.find(x=>x.id===o.id);if(ev){if(lk)ev.link=lk;delete ev.gq;save()}}
+  const lk=safeUrl((JSON.stringify(res).match(/https:\/\/meet\.google\.com\/[a-z\-]+/)||[''])[0]);if(o&&o.id){const ev=S.events.find(x=>x.id===o.id);if(ev){if(lk)ev.link=lk;if(res&&res.id)ev.gid=String(res.id);delete ev.gq;save()}}
   toast('Added to Google Calendar with a Meet link');gSync(true)}catch(e){toast('Saved here, but Google Calendar refused it')}}
 function icsEsc(x){return String(x||'').replace(/\\/g,'\\\\').replace(/[,;]/g,m=>'\\'+m).replace(/\n/g,'\\n')}
 async function icsRemind(title,date,time,note){const dt=date.replace(/-/g,'')+'T'+time.replace(':','')+'00';const now=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
@@ -750,7 +753,7 @@ let selD=TODAY();
 V.calendar=()=>{const days=[];for(let i=-1;i<6;i++)days.push(dOff(i));const ev=dayEvents(selD);
  return head('Schedule & meetings','When you are busy, when you are free, and who you are meeting.',`<button class="btn line" data-a="gsync">${gState==='loading'?'Syncing…':'Sync Google Calendar'}</button><button class="btn" data-new="event">+ Meeting</button>`)+
  `<div class="week">${days.map(d=>{const dt=new Date(d+'T00:00');return`<button data-day="${d}" class="${d===selD?'on':''}"><small>${dt.toLocaleDateString('en-GB',{weekday:'short'})}</small><b>${dt.getDate()}</b>${dayEvents(d).length?'<span class="dot"></span>':''}</button>`}).join('')}</div>
- <div class="grid"><section class="card c7"><h2>${new Date(selD+'T00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</h2><div class="list">${ev.map(e=>`<div class="row ${e.src==='pems'?'clk':''}" ${e.src==='pems'?`data-edit="event:${e.id}"`:''}><span class="tm">${esc(e.start)}</span><div class="t"><b>${esc(e.title)}</b><small>${esc(e.end?e.start+'–'+e.end:'')}${e.with?' · '+esc(e.with):''}</small></div>${e.link?`<a class="btn sm ghost" href="${esc(e.link)}" target="_blank" rel="noopener">Join</a>`:''}<span class="tag ${e.src==='google'?'g':''}">${e.src==='google'?'Google':esc(e.type)}</span></div>`).join('')||'<div class="empty">Nothing scheduled.</div>'}</div></section>
+ <div class="grid"><section class="card c7"><h2>${new Date(selD+'T00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</h2><div class="list">${ev.map(e=>`<div class="row ${evDone(e.id)?'evdone':''}"><button class="chk ${evDone(e.id)?'on':''}" data-evdone="${esc(e.id)}" aria-label="Mark done">${evDone(e.id)?'✓':''}</button><span class="tm">${esc(e.start)}</span><div class="t ${e.src==='pems'?'clk':''}" ${e.src==='pems'?`data-edit="event:${e.id}"`:''}><b>${esc(e.title)}</b><small>${esc(e.end?e.start+'–'+e.end:'')}${e.with?' · '+esc(e.with):''}${e.src==='google'?' · Google':''}</small></div>${e.link&&!evDone(e.id)?`<a class="btn sm ghost" href="${esc(e.link)}" target="_blank" rel="noopener">Join</a>`:''}<button class="mx" data-evdel="${esc(e.id)}" data-src="${e.src}" aria-label="Delete">×</button></div>`).join('')||'<div class="empty">Nothing scheduled.</div>'}</div></section>
  <section class="card c5"><h2>Free to meet</h2><div class="list" style="gap:8px">${freeSlots(selD).map(([a,b])=>`<button class="free" data-slot="${hm(a)}">${hm(a)} – ${hm(b)} · ${((b-a)/60).toFixed(1)}h free</button>`).join('')||'<div class="empty">No free gaps of 30 min+.</div>'}</div><p style="font-size:13px;color:var(--mut);margin:12px 0 0">Working hours ${esc(S.settings.dayStart)}–${esc(S.settings.dayEnd)} (Malaysia time). Tap a gap to book it. ${gState==='ok'?'Google events included.':gState==='err'?'<span class="od">Google Calendar could not be reached.</span>':''}</p></section></div>`};
 
 V.inbox=()=>head('Inbox, files & meetings','Important email, recent Drive files and Fathom meeting notes in one place.')+`<div class="grid">
@@ -894,7 +897,7 @@ document.addEventListener('submit',async e=>{const id=e.target.id;
    if(voice){S.lock.voice=null;toast('Password changed — set your voice phrase again')}else toast('Master password changed');save();close();render()}catch(err){toast('Current password is wrong')}return}
  if(e.target.id==='aiForm'){e.preventDefault();const i=document.getElementById('aiIn');const v=i.value;window._draft='';i.value='';ask(v);return}
  const ck=e.target.closest('[data-addck]');if(ck){e.preventDefault();const t=S.trips.find(x=>x.id===ck.dataset.addck);const v=ck.elements.ck.value.trim();if(t&&v){t.checklist.push({t:v,d:false});save();render()}}});
-document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t)||bioClick(t)||quickClick(t)||gClick(t))return;
+document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t)||bioClick(t)||quickClick(t)||gClick(t)||evClick(t))return;
  const cdl=t.closest('[data-catdel]');if(cdl){S.cats=myCats().filter(c=>c!==cdl.dataset.catdel);save();render();return}
  if(t.closest('[data-catadd]')){const i=document.getElementById('catNew');const v=(i&&i.value||'').trim();if(v&&!myCats().some(c=>c.toLowerCase()===v.toLowerCase())){S.cats.push(v);save();render();toast('Category added')}return}
  const q=document.getElementById('qa');
@@ -1171,6 +1174,16 @@ function googleCard(){const g=window.__google;if(!g||isPA())return'';const on=g.
  <p style="margin:0 0 12px;color:var(--mut);font-size:14px">${on?`Connected${g.email()?' as <b>'+esc(g.email())+'</b>':''}. Mail and your calendar update every time you open the app and every 2 minutes while it is open. The Meeting button books Google Calendar with a Meet link instantly.`:'Connect your Google account so important mail and your calendar are always up to date here, and the Meeting button books Google Calendar with a Meet link instantly.'}</p>
  ${on?`<button class="btn line" data-gconn="off">Disconnect</button>`:`<button class="btn" data-gconn="on">Connect Google</button>`}</section>`}
 function gClick(t){const x=t.closest('[data-gconn]');if(!x)return false;if(x.dataset.gconn==='on')window.__google.connect();else{window.__google.disconnect();render();toast('Google disconnected on this device')}return true}
+
+async function delEvent(id,src){let gid=null;
+ if(src==='pems'){const e=S.events.find(x=>x.id===id);if(e&&e.gid)gid=e.gid;S.events=S.events.filter(x=>x.id!==id)}
+ else{gid=String(id).replace(/^g/,'');S.evHide=[...(S.evHide||[]),id].slice(-500)}
+ S.evDone=(S.evDone||[]).filter(x=>x!==id);G=G.filter(x=>x.id!==id&&x.id!=='g'+gid);if(S.cache.gcal)S.cache.gcal=S.cache.gcal.filter(x=>x.id!==id&&x.id!=='g'+gid);save();render();
+ if(gid&&window.__google&&window.__google.on()){try{await window.__google.delEvent(gid);toast('Deleted — also removed from Google Calendar')}catch(e){toast('Removed here; Google Calendar did not respond')}}
+ else toast(gid?'Removed here — delete it in Google Calendar too':'Deleted')}
+function evClick(t){const d=t.closest('[data-evdone]');if(d){const id=d.dataset.evdone;S.evDone=evDone(id)?S.evDone.filter(x=>x!==id):[...(S.evDone||[]),id].slice(-500);save();render();return true}
+ const x=t.closest('[data-evdel]');if(x){if(x.dataset.sure){delEvent(x.dataset.evdel,x.dataset.src)}else{x.dataset.sure='1';x.textContent='Delete?';x.style.width='auto';x.style.padding='0 10px';x.style.fontSize='13px';x.style.background='var(--bad)';x.style.color='#fff';setTimeout(()=>{if(x.isConnected){delete x.dataset.sure;x.textContent='×';x.removeAttribute('style')}},4000)}return true}
+ return false}
 /* ================= render ================= */
 const _vconn=V.connect;V.connect=()=>_vconn()+googleCard()+bioCard();
 function render(){const L=document.getElementById('lock');
