@@ -241,6 +241,8 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div id="face" class="off"><div class="lk"><div class="mark">B</div><h1>AI Bondhu is locked</h1><p>Use Face ID to open</p><button class="btn" id="faceBtn">Unlock with Face ID</button><div class="err" id="faceErr"></div><button class="lnk" id="faceAlt">Use app password instead</button></div></div>
+<style>#face{position:fixed;inset:0;z-index:210;background:radial-gradient(120% 90% at 100% 0%,#0DA59E 0%,#0A4E72 35%,#041F4E 70%);color:#E9FAF8;display:flex;align-items:center;justify-content:center;padding:24px}#face.off{display:none}</style>
 <div id="auth"><div class="lk"><div class="mark">B</div><h1 id="auTitle">AI Bondhu</h1><p id="auSub">Sign in to your app</p>
 <form id="auForm"><input id="auEmail" type="email" placeholder="Email" autocomplete="username" aria-label="Email"><input id="auPw" type="password" placeholder="App password" autocomplete="current-password" aria-label="App password"><div class="err" id="auErr"></div><button class="btn" id="auBtn">Sign in</button></form>
 <form id="auSetup" style="display:none"><input id="suCode" placeholder="Setup code (from Claude)" autocomplete="one-time-code" aria-label="Setup code"><input id="suPw" type="password" placeholder="New app password (10+ characters)" autocomplete="new-password" aria-label="New password"><input id="suPw2" type="password" placeholder="Type it again" autocomplete="new-password" aria-label="Repeat password"><div class="err" id="suErr"></div><button class="btn">Set password &amp; sign in</button></form>
@@ -254,7 +256,7 @@ const sb=window.supabase.createClient(SBURL,SBKEY,{auth:{persistSession:true,aut
 let uid=null,readyRes;const ready=new Promise(r=>readyRes=r);
 const A=document.getElementById('auth'),$=id=>document.getElementById(id);
 let ROLE=null,OWNER_ID=null,PANAME='',base=null,seen=0;
-async function done(u){uid=u.id;try{const{data}=await sb.rpc('my_role');ROLE=data&&data.role||null;PANAME=data&&data.name||''}catch(e){}
+async function done(u){F.dataset.ok='';faceLock();uid=u.id;try{const{data}=await sb.rpc('my_role');ROLE=data&&data.role||null;PANAME=data&&data.name||''}catch(e){}
  if(!ROLE){await sb.auth.signOut();uid=null;$('auErr').textContent='This account has no access';return}
  window.__ROLE=ROLE;window.__PANAME=PANAME;if(ROLE==='pa'){try{localStorage.removeItem('pems_ceo_v1')}catch(e){}}
  A.classList.add('off');readyRes()}
@@ -263,10 +265,30 @@ async function remote(){if(ROLE==='pa'){const{data,error}=await sb.rpc('pa_get')
  const{data,error}=await sb.from('app_state').select('state').eq('user_id',uid).maybeSingle();if(error)throw error;return data&&data.state&&Object.keys(data.state).length?data.state:null}
 sb.auth.getSession().then(({data})=>{if(data&&data.session)done(data.session.user)});
 $('auToggle').onclick=()=>{const s=$('auSetup').style.display==='none';$('auSetup').style.display=s?'':'none';$('auForm').style.display=s?'none':'';$('auSub').textContent=s?'Enter the setup code Claude gave you and choose a password':'Sign in to your app';$('auToggle').textContent=s?'Back to sign in':'First time here, or forgot the password?'};
-$('auForm').onsubmit=async e=>{e.preventDefault();$('auErr').textContent='Signing in…';const{data,error}=await sb.auth.signInWithPassword({email:$('auEmail').value.trim(),password:$('auPw').value});if(error){$('auErr').textContent='Wrong email or password';return}$('auPw').value='';done(data.user)};
+$('auForm').onsubmit=async e=>{e.preventDefault();$('auErr').textContent='Signing in…';const{data,error}=await sb.auth.signInWithPassword({email:$('auEmail').value.trim(),password:$('auPw').value});if(error){$('auErr').textContent='Wrong email or password';return}$('auPw').value='';await done(data.user);F.classList.add('off');F.dataset.ok='1'};
 $('auSetup').onsubmit=async e=>{e.preventDefault();const p=$('suPw').value;if(p.length<10){$('suErr').textContent='Use at least 10 characters';return}if(p!==$('suPw2').value){$('suErr').textContent='Passwords do not match';return}$('suErr').textContent='Setting up…';
  const{data:email,error}=await sb.rpc('owner_setup',{p_code:$('suCode').value.trim(),p_password:p});if(error){$('suErr').textContent=error.message.includes('code')?'That setup code is not valid':error.message;return}
  const r=await sb.auth.signInWithPassword({email,password:p});if(r.error){$('suErr').textContent='Password set — now sign in';return}done(r.data.user)};
+
+const BK='aib-face',F=document.getElementById('face');
+const rb=n=>crypto.getRandomValues(new Uint8Array(n));
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const ub64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+let hiddenAt=0;
+async function bioCheck(){const id=localStorage.getItem(BK);if(!id)return true;
+ await navigator.credentials.get({publicKey:{challenge:rb(32),rpId:location.hostname,allowCredentials:[{type:'public-key',id:ub64u(id)}],userVerification:'required',timeout:60000}});return true}
+function faceLock(){if(localStorage.getItem(BK)){F.classList.remove('off');$('faceErr').textContent=''}}
+$('faceBtn').onclick=async()=>{$('faceErr').textContent='';try{await bioCheck();F.classList.add('off')}catch(e){$('faceErr').textContent='Not recognised — try again'}};
+$('faceAlt').onclick=async()=>{await sb.auth.signOut();F.classList.add('off');location.reload()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();if(localStorage.getItem(BK))F.classList.remove('off')}
+ else if(localStorage.getItem(BK)&&hiddenAt&&Date.now()-hiddenAt<60000&&F.dataset.ok==='1')F.classList.add('off')});
+F.addEventListener('transitionend',()=>{});
+const _fb=$('faceBtn').onclick;$('faceBtn').onclick=async()=>{await _fb();if(F.classList.contains('off'))F.dataset.ok='1'};
+window.__bio={on:()=>!!localStorage.getItem(BK),
+ async enable(){if(!window.PublicKeyCredential||!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))throw new Error('This device has no Face ID / fingerprint that the app can use');
+  const c=await navigator.credentials.create({publicKey:{challenge:rb(32),rp:{name:'AI Bondhu',id:location.hostname},user:{id:rb(16),name:'AI Bondhu lock',displayName:'AI Bondhu lock'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+  localStorage.setItem(BK,b64u(c.rawId));F.dataset.ok='1'},
+ disable(){localStorage.removeItem(BK)}};
 const db={doc(path){return{
  async get(){await ready;if(path==='pems/state'){const st=await remote();if(!st)return null;base=st;seen=st._at||0;return{state:JSON.stringify(st)}}
   if(path==='pems/brief'){const{data}=await sb.from('brief').select('text,at').eq('user_id',uid).maybeSingle();return data&&data.text?{text:data.text,at:Date.parse(data.at)}:null}return null},
@@ -694,7 +716,7 @@ V.travel=()=>head('Travel','Trips between Kuala Lumpur, Dhaka and anywhere else 
  <div class="bar" style="margin:10px 0 6px"><i style="width:${t.checklist.length?done/t.checklist.length*100:0}%"></i></div><div class="list">${t.checklist.map((c,i)=>`<div class="row"><button class="chk ${c.d?'on':''}" data-tck="${t.id}|${i}" aria-label="Toggle">${c.d?'✓':''}</button><div class="t">${esc(c.t)}</div></div>`).join('')}</div>
  <form class="two" data-addck="${t.id}" style="margin-top:8px;grid-template-columns:minmax(0,1fr) auto"><div class="fld" style="margin:0"><input name="ck" placeholder="Add checklist item" aria-label="Checklist item"></div><button class="btn ghost">Add</button></form></section>`}).join('')||'<div class="card c12 empty">No trips yet. Add one or ask the AI to plan it.</div>'}</div>`;
 
-V.team=()=>head('Team','Your people and what each one is carrying.',`<button class="btn" data-new="person">+ Person</button>`)+`<div class="ng">${S.people.map(p=>{const ts=openTasks().filter(t=>t.owner===p.id);const od=ts.filter(t=>t.due&&daysTo(t.due)<0).length;const wl=p.phone?waLink(p.phone,`Assalamu Alaikum ${p.name.split(' ').slice(-1)[0]}, your open tasks:\n`+ts.map(t=>`• ${t.title}${t.due?' ('+fmtD(t.due)+')':''}`).join('\n')):'';return`<div class="note clk" data-edit="person:${p.id}" role="button" tabindex="0"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="av">${esc(ini(p.name))}</div><div><b style="margin:0">${esc(p.name)}</b><span style="font-size:13px;color:var(--mut)">${esc(p.role)}</span></div></div><p>${ts.length} open task${ts.length===1?'':'s'}${od?` · <span class="od">${od} late</span>`:''}</p><div class="ta">${wl?`<a class="wa" href="${esc(wl)}" target="_blank" rel="noopener">Send tasks on WhatsApp</a>`:'<span style="font-size:13px;color:var(--mut)">Add a WhatsApp number to message</span>'}</div></div>`}).join('')||'<div class="empty">Add your staff to start delegating.</div>'}</div>`+paCard();
+V.team=()=>head('Team','Your people and what each one is carrying.',`<button class="btn" data-new="person">+ Person</button>`)+`<div class="ng">${S.people.map(p=>{const ts=openTasks().filter(t=>t.owner===p.id);const od=ts.filter(t=>t.due&&daysTo(t.due)<0).length;const wl=p.phone?waLink(p.phone,`Assalamu Alaikum ${p.name.split(' ').slice(-1)[0]}, your open tasks:\n`+ts.map(t=>`• ${t.title}${t.due?' ('+fmtD(t.due)+')':''}`).join('\n')):'';return`<div class="note clk" data-edit="person:${p.id}" role="button" tabindex="0"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="av">${esc(ini(p.name))}</div><div><b style="margin:0">${esc(p.name)}</b><span style="font-size:13px;color:var(--mut)">${esc(p.role)}</span></div></div><p>${ts.length} open task${ts.length===1?'':'s'}${od?` · <span class="od">${od} late</span>`:''}</p><div class="ta">${wl?`<a class="wa" href="${esc(wl)}" target="_blank" rel="noopener">Send tasks on WhatsApp</a>`:'<span style="font-size:13px;color:var(--mut)">Add a WhatsApp number to message</span>'}</div></div>`}).join('')||'<div class="empty">Add your staff to start delegating.</div>'}</div>`+(isPA()?bioCard():paCard());
 
 V.notes=()=>head('Notes & decisions','Meeting notes, ideas, decisions and saved AI reports — searchable.',`<button class="btn" data-new="note">+ Note</button>`)+`<div class="fld" style="max-width:420px"><input id="nq" placeholder="Search notes" aria-label="Search notes" value="${esc(window._nq||'')}"></div><div class="ng">${S.notes.filter(n=>!window._nq||(n.title+n.body+n.tag).toLowerCase().includes(window._nq.toLowerCase())).sort((a,b)=>(b.pin-a.pin)||b.date.localeCompare(a.date)).map(n=>`<button class="note" data-edit="note:${n.id}"><span class="tag" style="float:right">${n.pin?'Pinned · ':''}${esc(n.tag)}</span><b>${esc(n.title)}</b><p>${esc(n.body)}</p><p style="margin-top:8px;font-size:12px">${fmtD(n.date)}</p></button>`).join('')||'<div class="empty">No notes found.</div>'}</div>`;
 
@@ -807,7 +829,7 @@ document.addEventListener('submit',async e=>{const id=e.target.id;
    if(voice){S.lock.voice=null;toast('Password changed — set your voice phrase again')}else toast('Master password changed');save();close();render()}catch(err){toast('Current password is wrong')}return}
  if(e.target.id==='aiForm'){e.preventDefault();const i=document.getElementById('aiIn');const v=i.value;window._draft='';i.value='';ask(v);return}
  const ck=e.target.closest('[data-addck]');if(ck){e.preventDefault();const t=S.trips.find(x=>x.id===ck.dataset.addck);const v=ck.elements.ck.value.trim();if(t&&v){t.checklist.push({t:v,d:false});save();render()}}});
-document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t))return;
+document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t)||bioClick(t))return;
  const q=document.getElementById('qa');
  if(t.closest('#fab')){q.classList.toggle('on');return}
  const qb=t.closest('[data-q]');if(qb){q.classList.remove('on');openForm(qb.dataset.q);return}
@@ -1048,7 +1070,16 @@ function paClick(t){
  const pc=t.closest('[data-pacode]');if(pc){paInvite(pc.dataset.paname,pc.dataset.pacode,'').then(()=>toast('New setup code made')).catch(()=>toast('Could not make a code'));return true}
  const pr=t.closest('[data-parm]');if(pr){if(pr.dataset.sure){window.__team.remove(pr.dataset.parm).then(()=>{PAS=null;PACODE=null;render();toast('Assistant removed — their access is closed')}).catch(()=>toast('Could not remove — try again'))}else{pr.dataset.sure='1';pr.textContent='Tap again to remove';setTimeout(()=>{if(pr.isConnected){delete pr.dataset.sure;pr.textContent='Remove'}},4000)}return true}
  return false}
+
+function bioCard(){const b=window.__bio;if(!b)return'';const on=b.on();
+ return`<section class="card" style="margin-top:16px"><h2>Face ID / fingerprint lock</h2>
+ <p style="margin:0 0 12px;color:var(--mut);font-size:14px">${on?'On for this device. AI Bondhu asks for Face ID (or Windows Hello on the laptop) every time it opens, and again after 1 minute in the background.':'Ask for Face ID (or Windows Hello on the laptop) every time AI Bondhu opens. Turn it on separately on each device.'}</p>
+ ${on?`<button class="btn line" data-bio="off">Turn off on this device</button>`:`<button class="btn" data-bio="on">Turn on for this device</button>`}<div class="od" id="bioErr" style="min-height:20px;font-size:14px;margin-top:8px"></div></section>`}
+function bioClick(t){const x=t.closest('[data-bio]');if(!x)return false;const er=document.getElementById('bioErr');
+ if(x.dataset.bio==='on'){window.__bio.enable().then(()=>{render();toast('Face lock is on for this device')}).catch(e=>{if(er)er.textContent=e&&e.message||'Could not turn it on'})}
+ else{window.__bio.disable();render();toast('Face lock is off for this device')}return true}
 /* ================= render ================= */
+const _vconn=V.connect;V.connect=()=>_vconn()+bioCard();
 function render(){const L=document.getElementById('lock');
  if(needLock()){document.body.classList.add('locked');M.innerHTML='';L.innerHTML=lockHTML();const p=document.getElementById('mpw');if(p)p.focus();return}
  document.body.classList.remove('locked');L.innerHTML='';
