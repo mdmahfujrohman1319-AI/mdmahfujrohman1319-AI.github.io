@@ -101,6 +101,7 @@ main{padding:clamp(18px,3vw,36px) clamp(14px,3vw,40px) 120px;max-width:1320px;wi
 .tm{font-weight:800;font-variant-numeric:tabular-nums;width:56px;flex:none;font-size:15px;white-space:nowrap}
 .dview{background:var(--soft);border-radius:14px;min-height:120px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:6px}.dview img{max-width:100%;max-height:62vh;display:block}.dview iframe{width:100%;height:62vh;border:0;background:#fff}.dview p{padding:20px;text-align:center;color:var(--mut)}
 .fi{font-size:11px;font-weight:800;letter-spacing:.02em}.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:4px 0 12px}.chk input{margin-top:3px;width:18px;height:18px;accent-color:var(--teal)}
+.mrow{transition:transform .2s,opacity .2s;touch-action:pan-y}.mact{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.mx{border:0;background:var(--soft);color:var(--mut);width:34px;height:34px;border-radius:10px;font-size:20px;line-height:1;cursor:pointer}
 .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--ink);white-space:nowrap}
 .tag.high,.tag.lapsed,.tag.overdue{background:light-dark(#FDE3E8,#4A1625);color:var(--bad)}
 .tag.med,.tag.check,.tag.pending,.tag.soon{background:light-dark(#FDF0DC,#45300F);color:var(--warn)}
@@ -320,6 +321,8 @@ const docs={async put(id,blob,pk){await ready;const{error}=await sb.storage.from
 const team={async list(){await ready;const{data,error}=await sb.rpc('pa_list');if(error)throw error;return data||[]},
  async invite(name,email){await ready;const{data,error}=await sb.rpc('pa_invite',{p_name:name,p_email:email});if(error)throw error;return data},
  async remove(id){await ready;const{error}=await sb.rpc('pa_remove',{p_id:id});if(error)throw error}};window.__team=team;
+window.__pull=pull;
+window.__quick={url:SBURL+'/rest/v1/rpc/quick_add',apikey:SBKEY,async newKey(){await ready;const{data,error}=await sb.rpc('quick_token_new');if(error)throw error;return data}};
 const downloads={async save({filename,data}){const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}};
 window.claude={use:async n=>n==='db'?(await ready,db):n==='dictation'?dict:n==='downloads'?downloads:null};
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
@@ -342,6 +345,7 @@ if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;
   <button data-q="note">Note / idea</button>
   <button data-q="renewal">Renewal / document</button>
   <button data-q="trip">Trip</button>
+  <button data-q="paste">Paste from WhatsApp / email</button>
 </div>
 <div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
@@ -427,7 +431,8 @@ async function sbPull(){if(window.__PWA)return;try{const W=`lower(u.email)='${OW
  const row=r[0]||{};const raw=row.s||row.seed;
  if(raw){const rs=JSON.parse(raw);sbBase=rs;sbSeen=rs._at||0;if((rs._at||0)>(S._at||0)){S=migrate(rs);try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}flush()}}
  if(row.btext&&(!S.brief||Number(row.bat)>(S.brief.at||0)))S.brief={text:String(row.btext),at:Number(row.bat),src:'scheduled'};
- sbReady=true;render();if(!raw||(JSON.parse(raw)._at||0)<(S._at||0))sbPush()}catch(e){sbReady=true}}
+ sbReady=true;render();if(!raw||(JSON.parse(raw)._at||0)<(S._at||0))sbPush();
+ (S.events||[]).filter(e=>e.gq).forEach(e=>gCreate(e,e.gq.emails))}catch(e){sbReady=true}}
 async function sbPush(){if(window.__PWA||!sbReady)return;if(sbBusy){sbAgain=true;return}sbBusy=true;
  try{const rr=await sql(`select a.state::text as s from public.app_state a join auth.users u on u.id=a.user_id where lower(u.email)='${OWNER}'`);const rem=rr[0]&&rr[0].s?JSON.parse(rr[0].s):null;
   if(rem&&(rem._at||0)>sbSeen){const m=merge3(sbBase,S,rem);if(!jeq(m,S)){S=migrate(m);S._at=Date.now();try{localStorage.setItem(LK,JSON.stringify(S))}catch(x){}render()}}
@@ -499,7 +504,8 @@ async function gSync(quiet){gState='loading';if(!quiet)render();
    return{id:'g'+(ev.id||uid()),title:String(ev.summary||ev.title||'(No title)'),date:iso(a),start:hm(a.getHours()*60+a.getMinutes()),end:b?hm(b.getHours()*60+b.getMinutes()):'',type:'meeting',with:'',link:safeUrl(ev.hangoutLink||ev.meetUrl||ev.googleMeetUrl||''),src:'google'}}).filter(Boolean);
   gState='ok';S.cache.gcal=G.slice(0,120);S.cache.gcalAt=Date.now();save(true);if(!quiet)toast(`Google Calendar: ${G.length} events`)}catch(err){if(S.cache.gcal&&S.cache.gcal.length){G=S.cache.gcal;gState='cached'}else gState='err';if(!quiet&&!window.__PWA)toast('Could not reach Google Calendar')}render()}
 async function gCreate(o,emails){try{const att=(emails||'').split(',').map(s=>s.trim()).filter(s=>/^[^@\s]+@[^@\s]+$/.test(s)).map(email=>({email}));
-  await call('Google Calendar','create_event',{summary:o.title,startTime:`${o.date}T${o.start}:00`,endTime:`${o.date}T${o.end||o.start}:00`,addGoogleMeetUrl:true,attendees:att,description:'Created from AI Bondhu'});
+  const res=await call('Google Calendar','create_event',{summary:o.title,startTime:`${o.date}T${o.start}:00`,endTime:`${o.date}T${o.end||o.start}:00`,addGoogleMeetUrl:true,attendees:att,description:'Created from AI Bondhu'});
+  const lk=safeUrl((JSON.stringify(res).match(/https:\/\/meet\.google\.com\/[a-z\-]+/)||[''])[0]);if(o&&o.id){const ev=S.events.find(x=>x.id===o.id);if(ev){if(lk)ev.link=lk;delete ev.gq;save()}}
   toast('Added to Google Calendar with a Meet link');gSync(true)}catch(e){toast('Saved here, but Google Calendar refused it')}}
 function icsEsc(x){return String(x||'').replace(/\\/g,'\\\\').replace(/[,;]/g,m=>'\\'+m).replace(/\n/g,'\\n')}
 async function icsRemind(title,date,time,note){const dt=date.replace(/-/g,'')+'T'+time.replace(':','')+'00';const now=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
@@ -595,6 +601,10 @@ function head(t,sub,btn=''){return`<div class="top"><div style="flex:1 1 260px">
 const taskActs=t=>{const p=person(t.owner);const msg=`Assalamu Alaikum ${p.name.split(' ').slice(-1)[0]},\nTask: ${t.title}${t.due?`\nDeadline: ${fmtD(t.due)}`:''}${t.note?`\nNote: ${t.note}`:''}\n— ${S.settings.name}, Abhijan Group Limited`;const wl=t.owner!=='me'&&p.phone?waLink(p.phone,msg):'';
  return`<div class="ta">${wl?`<a class="wa" href="${esc(wl)}" target="_blank" rel="noopener">WhatsApp</a>`:t.owner!=='me'?`<button data-edit="person:${t.owner}">Add WhatsApp no.</button>`:''}${t.due?`<button data-rem="${t.id}">Remind on phone</button>`:''}</div>`};
 const taskRow=t=>{const p=person(t.owner);return`<div class="row"><button class="chk ${t.status==='done'?'on':''}" data-done="${t.id}" aria-label="Mark done">${t.status==='done'?'✓':''}</button><div class="t clk" data-edit="task:${t.id}"><b>${esc(t.title)}</b><small>${t.owner==='me'?(isPA()?'CEO':'You'):'→ '+esc(p.name)} · ${esc(t.area||'')} ${t.due?'· '+dueTxt(t):''}${t.by?' · added by '+esc(t.by):''}</small></div><span class="tag ${t.prio}">${t.prio==='high'?'High':t.prio==='med'?'Medium':'Low'}</span></div>`};
+const mailList=()=>{const h=new Set(S.mailHide||[]);return(S.cache.gmail||[]).filter(g=>!h.has(g.id))};
+const mailRow=(g,full)=>`<div class="row mrow" data-mid="${esc(g.id)}"><div class="t"><b>${esc(g.subject)}</b><small>${esc(g.from)}</small>${full&&g.snippet?`<small>${esc(g.snippet)}</small>`:''}</div><div class="mact">${full&&g.url?`<a class="btn sm line" href="${esc(g.url)}" target="_blank" rel="noopener">Open</a>`:''}<button class="btn sm ghost" data-mailtask="${esc(g.id)}">Task</button><button class="btn sm ghost" data-mailmeet="${esc(g.id)}">Meeting</button><button class="mx" data-maildis="${esc(g.id)}" aria-label="Remove from list">×</button></div></div>`;
+function hideMail(id){S.mailHide=[...(S.mailHide||[]).filter(x=>x!==id),id].slice(-300);save();render()}
+const mailEmpty=()=>S.cache.gmailAt?'Inbox zero for important mail.':(window.__PWA?'Mail appears here within the hour.':'Tap Refresh to read your Gmail.');
 const ago=ts=>{if(!ts)return'never';const m=Math.round((Date.now()-ts)/60e3);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 
 /* ================= Day ring ================= */
@@ -636,7 +646,7 @@ V.home=()=>{const now=new Date();const h=now.getHours();const greet=h<12?'Good m
   <section class="card c5"><h2>Today's timeline<span class="sp"></span><a class="btn sm ghost" href="#calendar">Schedule</a></h2><div class="list">${ev.map(e=>`<div class="row"><span class="tm">${esc(e.start)}</span><div class="t"><b>${esc(e.title)}</b><small>${esc(e.end?e.start+'–'+e.end:'')}${e.with?' · '+esc(e.with):''}</small></div>${e.src==='google'?'<span class="tag g">Google</span>':''}</div>`).join('')||'<div class="empty">No events today.</div>'}</div></section>
   <section class="card c6"><h2>Renewals & deadlines<span class="sp"></span><a class="btn sm ghost" href="#renewals">All</a></h2><div class="list">${ren.map(r=>{const[c,l]=renTag(r);return`<div class="row clk" data-edit="renewal:${r.id}"><div class="t"><b>${esc(r.name)}</b><small>${r.next?fmtD(r.next):'No date yet'} · ${esc(r.prov||r.kind)}</small></div>${r.amt?`<span class="amt">${money(r.amt,r.cur)}</span>`:''}<span class="tag ${c}">${l}</span></div>`}).join('')||'<div class="empty">Nothing due in the next 30 days.</div>'}</div></section>
   <section class="card c6"><h2>Who's doing what</h2>${Object.keys(byP).length?Object.entries(byP).sort((a,b)=>b[1]-a[1]).map(([id,n])=>{const p=person(id);const od2=deleg.filter(t=>t.owner===id&&t.due&&daysTo(t.due)<0).length;return`<div class="row"><div class="av">${esc(ini(p.name))}</div><div class="t"><b>${esc(p.name)}</b><div class="bar"><i style="width:${n/maxP*100}%"></i></div></div><span class="amt">${n}${od2?` <span class="od">· ${od2} late</span>`:''}</span></div>`}).join(''):'<div class="empty">No delegated work yet.</div>'}</section>
-  <section class="card c6"><h2>Important unread email<span class="sp"></span><button class="btn sm ghost" data-a="gmail">Refresh</button></h2><div class="list">${(S.cache.gmail||[]).slice(0,5).map(g=>`<div class="row"><div class="t"><b>${esc(g.subject)}</b><small>${esc(g.from)}</small></div><button class="btn sm ghost" data-mailtask="${esc(g.id)}">Task</button></div>`).join('')||`<div class="empty">${S.cache.gmailAt?'Inbox zero for important mail.':'Tap Refresh to read your Gmail.'}</div>`}</div></section>
+  <section class="card c6"><h2>Important unread email<span class="sp"></span><span class="tag">${ago(S.cache.gmailAt)}</span><button class="btn sm ghost" data-a="gmail">Refresh</button></h2><div class="list">${mailList().slice(0,5).map(g=>mailRow(g,false)).join('')||`<div class="empty">${mailEmpty()}</div>`}</div></section>
   <section class="card c6"><h2>Cash flow · last 6 months<span class="sp"></span><span class="tag">BDT</span></h2><div class="fig" id="cf"></div><div style="display:flex;gap:16px;font-size:13px;color:var(--mut);margin-top:8px"><span><b class="up">■</b> Money in</span><span><b style="color:var(--outc)">■</b> Money out</span></div></section>
   <section class="card c6"><h2>Next trip<span class="sp"></span><a class="btn sm ghost" href="#travel">Travel</a></h2>${trip?`<div class="kpi"><span class="v" style="font-size:22px">${esc(trip.from)} → ${esc(trip.to)}</span><span class="d">${fmtD(trip.depart)}${trip.ret?' – '+fmtD(trip.ret):''} · ${daysTo(trip.depart)>0?'in '+daysTo(trip.depart)+' days':'on now'}</span></div><p style="margin:10px 0;color:var(--mut);font-size:14px">${esc(trip.purpose)}</p><div class="bar"><i style="width:${trip.checklist.length?trip.checklist.filter(c=>c.d).length/trip.checklist.length*100:0}%"></i></div><small style="color:var(--mut)">${trip.checklist.filter(c=>c.d).length}/${trip.checklist.length} checklist done</small>`:'<div class="empty">No trip planned.</div>'}</section>
  </div>`};
@@ -705,7 +715,7 @@ V.calendar=()=>{const days=[];for(let i=-1;i<6;i++)days.push(dOff(i));const ev=d
  <section class="card c5"><h2>Free to meet</h2><div class="list" style="gap:8px">${freeSlots(selD).map(([a,b])=>`<button class="free" data-slot="${hm(a)}">${hm(a)} – ${hm(b)} · ${((b-a)/60).toFixed(1)}h free</button>`).join('')||'<div class="empty">No free gaps of 30 min+.</div>'}</div><p style="font-size:13px;color:var(--mut);margin:12px 0 0">Working hours ${esc(S.settings.dayStart)}–${esc(S.settings.dayEnd)} (Malaysia time). Tap a gap to book it. ${gState==='ok'?'Google events included.':gState==='err'?'<span class="od">Google Calendar could not be reached.</span>':''}</p></section></div>`};
 
 V.inbox=()=>head('Inbox, files & meetings','Important email, recent Drive files and Fathom meeting notes in one place.')+`<div class="grid">
- <section class="card c6"><h2>Important unread · Gmail<span class="sp"></span><span class="tag">${ago(S.cache.gmailAt)}</span><button class="btn sm ghost" data-a="gmail">Refresh</button></h2><div class="list">${(S.cache.gmail||[]).map(g=>`<div class="row"><div class="t"><b>${esc(g.subject)}</b><small>${esc(g.from)}</small><small>${esc(g.snippet)}</small></div><div style="display:flex;flex-direction:column;gap:6px">${g.url?`<a class="btn sm line" href="${esc(g.url)}" target="_blank" rel="noopener">Open</a>`:''}<button class="btn sm ghost" data-mailtask="${esc(g.id)}">Task</button></div></div>`).join('')||'<div class="empty">Nothing loaded yet — tap Refresh.</div>'}</div></section>
+ <section class="card c6"><h2>Important unread · Gmail<span class="sp"></span><span class="tag">${ago(S.cache.gmailAt)}</span><button class="btn sm ghost" data-a="gmail">Refresh</button></h2><div class="list">${mailList().map(g=>mailRow(g,true)).join('')||`<div class="empty">${mailEmpty()}</div>`}</div></section>
  <section class="card c6"><h2>Recent files · Google Drive & Sheets<span class="sp"></span><span class="tag">${ago(S.cache.driveAt)}</span><button class="btn sm ghost" data-a="drive">Refresh</button></h2><div class="list">${(S.cache.drive||[]).map(f=>`<div class="row"><div class="av" style="border-radius:10px;font-size:10px">${esc((f.type||'file').slice(0,4).toUpperCase())}</div><div class="t"><b>${esc(f.title)}</b><small>Edited ${fmtD(f.at)}</small></div>${f.url?`<a class="btn sm line" href="${esc(f.url)}" target="_blank" rel="noopener">Open</a>`:''}</div>`).join('')||'<div class="empty">Tap Refresh to see files changed in the last 14 days.</div>'}</div></section>
  <section class="card c12"><h2>Meetings · Fathom (last 14 days)<span class="sp"></span><span class="tag">${ago(S.cache.meetAt)}</span><button class="btn sm ghost" data-a="meet">Refresh</button></h2><div class="list">${(S.cache.meet||[]).map(m=>`<div class="row" style="align-items:flex-start"><div class="t"><b>${esc(m.title)}</b><small>${fmtD(m.at)} · ${m.actions.length} action items</small>${m.summary?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px;color:var(--teal);font-weight:600">Summary</summary><div class="brief" style="margin-top:6px">${md(m.summary)}</div></details>`:''}</div><div style="display:flex;flex-direction:column;gap:6px">${m.url?`<a class="btn sm line" href="${esc(m.url)}" target="_blank" rel="noopener">Recording</a>`:''}<button class="btn sm" data-import="${esc(m.id)}">Import</button></div></div>`).join('')||'<div class="empty">Record your Google Meet calls with Fathom; their notes and action items appear here. Import turns them into a note plus tasks.</div>'}</div></section></div>`;
 
@@ -777,7 +787,7 @@ const F={
  expected:{n:'expected',t:'Money coming in',f:()=>[['from','From / for what'],['two',[['amt','Amount','number'],['cur','Currency','select',CUR]]],['two',[['date','Expected date','date'],['prob','How likely (%)','number']]],['status','Status','select',[['expected','Expected'],['received','Received']]]],d:()=>({cur:'BDT',date:dOff(7),prob:70,status:'expected'})},
  renewal:{n:'renewals',t:'Renewal / document',f:()=>[['name','Name'],['two',[['kind','Type','select',[['sub','Subscription'],['bill','Bill'],['doc','Document / licence']]],['prov','Provider']]],['two',[['amt','Amount','number'],['cur','Currency','select',CUR]]],['two',[['next','Next renewal / expiry','date'],['cycle','Repeats','select',[['monthly','Monthly'],['quarterly','Every 3 months'],['yearly','Yearly'],['once','Once']]]]],['status','Status','select',[['active','Active'],['check','Needs checking'],['pending','Pending'],['paid','Paid once'],['lapsed','Lapsed / cancelled']]],['note','Notes','textarea']],d:()=>({kind:'sub',cur:'MYR',next:dOff(30),cycle:'monthly',status:'active'})},
  account:{n:'accounts',t:'My account',f:()=>[['name','Bank / wallet name (e.g. Maybank, DBBL, bKash, Cash)'],['two',[['cur','Currency','select',CUR],['open','Balance today','number']]]],d:()=>({cur:'BDT',open:0})},
- event:{n:'events',t:'Meeting / schedule',f:()=>[['title','Title'],['date','Date','date'],['two',[['start','Start','time'],['end','End','time']]],['two',[['type','Type','select',[['meeting','Meeting'],['work','Work block'],['personal','Personal']]],['with','With whom']]],['link','Meeting link (https://…)'],...(window.__PWA?[]:[['gEmails','Invite emails for Google Meet (comma separated)'],['toG','Also add to Google Calendar with a Meet link','check']])],d:()=>({date:selD,start:'10:00',end:'11:00',type:'meeting'})},
+ event:{n:'events',t:'Meeting / schedule',f:()=>[['title','Title'],['date','Date','date'],['two',[['start','Start','time'],['end','End','time']]],['two',[['type','Type','select',[['meeting','Meeting'],['work','Work block'],['personal','Personal']]],['with','With whom']]],['link','Meeting link (https://…)'],['gEmails','Invite emails for Google Meet (comma separated)'],['toG','Also add to Google Calendar with a Meet link','check']],d:()=>({date:selD,start:'10:00',end:'11:00',type:'meeting'})},
  note:{n:'notes',t:'Note',f:()=>[['title','Title'],['tag','Type','select',[['Meeting','Meeting note'],['Decision','Decision'],['Idea','Idea'],['Report','Report'],['Personal','Personal']]],['body','Note','textarea'],['pin','Pin to top','check']],d:()=>({tag:'Meeting',date:TODAY(),pin:false})},
  goal:{n:'goals',t:'Goal',f:()=>[['title','Goal'],['two',[['area','Area'],['due','Target date','date']]],['progress','Progress %','number']],d:()=>({area:'Abhijan Group',progress:0,due:dOff(90)})},
  person:{n:'people',t:'Person',f:()=>[['name','Name'],['role','Role'],['two',[['phone','WhatsApp number (e.g. 01XXXXXXXXX)'],['email','Email']]]],d:()=>({})},
@@ -805,9 +815,10 @@ SH.addEventListener('submit',e=>{e.preventDefault();if(!cur)return;const fm=e.ta
  const{c,id,kind}=cur;const toG=o.toG,gE=o.gEmails;delete o.toG;delete o.gEmails;
  if(kind==='goal')o.progress=Math.max(0,Math.min(100,o.progress));
  if(c.n==='tasks'){const prev=id&&S.tasks.find(x=>x.id===id);if(o.status==='done'&&(!prev||prev.status!=='done'))o.doneAt=TODAY()}
- if(id){Object.assign(S[c.n].find(x=>x.id===id),o)}else{S[c.n].push({...c.d(),...o,id:uid()})}
+ let rec;if(id){rec=S[c.n].find(x=>x.id===id);Object.assign(rec,o)}else{rec={...c.d(),...o,id:uid()};S[c.n].push(rec)}
+ if(kind==='event'&&toG&&window.__PWA){rec.gq={emails:gE||''};save();close();render();toast('Saved — Google Calendar + Meet link will be added within the hour');return}
  save();close();render();toast('Saved');
- if(kind==='event'&&toG)gCreate(o,gE)});
+ if(kind==='event'&&toG)gCreate(rec,gE)});
 SH.addEventListener('click',async e=>{const a=e.target.closest('[data-a]');if(!a)return;
  if(a.dataset.a==='vrec'){if(listening)DICT.stop().catch(()=>{});else startMic(micMode==='enroll2'?'enroll2':'enroll1');return}
  if(a.dataset.a==='close'){if(micMode.startsWith('enroll')){if(listening)DICT.stop().catch(()=>{});micMode='ai';enroll1=''}close()}
@@ -835,10 +846,10 @@ document.addEventListener('submit',async e=>{const id=e.target.id;
    if(voice){S.lock.voice=null;toast('Password changed — set your voice phrase again')}else toast('Master password changed');save();close();render()}catch(err){toast('Current password is wrong')}return}
  if(e.target.id==='aiForm'){e.preventDefault();const i=document.getElementById('aiIn');const v=i.value;window._draft='';i.value='';ask(v);return}
  const ck=e.target.closest('[data-addck]');if(ck){e.preventDefault();const t=S.trips.find(x=>x.id===ck.dataset.addck);const v=ck.elements.ck.value.trim();if(t&&v){t.checklist.push({t:v,d:false});save();render()}}});
-document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t)||bioClick(t))return;
+document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t)||bioClick(t)||quickClick(t))return;
  const q=document.getElementById('qa');
  if(t.closest('#fab')){q.classList.toggle('on');return}
- const qb=t.closest('[data-q]');if(qb){q.classList.remove('on');openForm(qb.dataset.q);return}
+ const qb=t.closest('[data-q]');if(qb){q.classList.remove('on');if(qb.dataset.q==='paste'){pasteTask();return}openForm(qb.dataset.q);return}
  if(!t.closest('#qa'))q.classList.remove('on');
  if(t.closest('.sheet'))return;
  if(t.closest('a[href^="https://"]'))return;
@@ -863,13 +874,15 @@ document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t
  const rc=t.closest('[data-recv]');if(rc){const x=S.expected.find(v=>v.id===rc.dataset.recv);if(x){x.status='received';S.tx.push({id:uid(),date:TODAY(),type:'in',amt:x.amt,cur:x.cur,acc:(S.accounts.find(a=>a.cur===x.cur)||S.accounts[0]||{}).id,cat:'Income',note:x.from});save();render();toast('Recorded as money in')}return}
  const rn=t.closest('[data-renewed]');if(rn){const r=S.renewals.find(v=>v.id===rn.dataset.renewed);if(r){if(r.amt&&r.kind!=='doc'&&S.accounts.length)S.tx.push({id:uid(),date:TODAY(),type:'out',amt:r.amt,cur:r.cur,acc:(S.accounts.find(a=>a.cur===r.cur)||S.accounts[0]).id,cat:r.kind==='bill'?'Bills':'Subscriptions',note:r.name});
   const d=new Date(r.next+'T00:00');({monthly:()=>d.setMonth(d.getMonth()+1),quarterly:()=>d.setMonth(d.getMonth()+3),yearly:()=>d.setFullYear(d.getFullYear()+1)}[r.cycle]||(()=>{}))();if(r.cycle==='once'){r.status='paid'}else{r.next=iso(d);r.status='active'}save();render();toast('Updated to the next date')}return}
+ const mdx=t.closest('[data-maildis]');if(mdx){const r=mdx.closest('.mrow');if(r){r.style.transform='translateX(-110%)';r.style.opacity='0'}setTimeout(()=>hideMail(mdx.dataset.maildis),180);return}
+ const mmt=t.closest('[data-mailmeet]');if(mmt){const g=(S.cache.gmail||[]).find(x=>x.id===mmt.dataset.mailmeet);if(g){const em=(String(g.from).match(/[^\s<>"]+@[^\s<>"]+/)||[''])[0];openForm('event',null,{title:'Meeting: '+g.subject.replace(/^(re|fwd?):\s*/i,''),with:String(g.from).replace(/<.*>/,'').trim(),date:dOff(1),gEmails:em,toG:true})}return}
  const mtk=t.closest('[data-mailtask]');if(mtk){const g=(S.cache.gmail||[]).find(x=>x.id===mtk.dataset.mailtask);if(g)openForm('task',null,{title:'Reply: '+g.subject,note:'From '+g.from+(g.url?'\n'+g.url:''),prio:'med',due:dOff(1)});return}
  const im=t.closest('[data-import]');if(im){const m=(S.cache.meet||[]).find(x=>x.id===im.dataset.import);if(m){S.notes.push({id:uid(),title:m.title,body:m.summary||'(no summary)',tag:'Meeting',pin:false,date:m.at||TODAY()});m.actions.forEach(a=>S.tasks.push({id:uid(),title:a.t,owner:matchPerson(a.who),prio:'med',due:dOff(3),status:'todo',area:'From meeting',note:m.title,created:TODAY()}));save();render();toast(`Imported note + ${m.actions.length} tasks`)}return}
  const sm=t.closest('[data-savemsg]');if(sm){const m=CHAT[+sm.dataset.savemsg];if(m){const first=m.content.split('\n').find(l=>l.trim())||'AI report';S.notes.push({id:uid(),title:first.replace(/^#+\s*/,'').replace(/\*\*/g,'').slice(0,80),body:m.content,tag:'Report',pin:false,date:TODAY()});save();toast('Saved to Notes')}return}
  const pm=t.closest('[data-pdfmsg]');if(pm){const m=CHAT[+pm.dataset.pdfmsg];if(m)pdfFrom(`<div class="muted">AI Bondhu · ${fmtD(TODAY())}</div>${md(m.content)}`,`AI-Bondhu-${TODAY()}.pdf`);return}
  const cm=t.closest('[data-copymsg]');if(cm){const m=CHAT[+cm.dataset.copymsg];if(m)navigator.clipboard.writeText(m.content).then(()=>toast('Copied'),()=>toast('Copy was blocked'));return}
  const a=t.closest('[data-a]');if(!a)return;const act=a.dataset.a;
- if(act==='gsync')gSync();if(act==='gmail')gmailSync();if(act==='drive')driveSync();if(act==='meet')meetSync();
+ if(act==='gsync')gSync();if(act==='gmail'){if(window.__PWA){(window.__pull?window.__pull():Promise.resolve()).then(()=>{render();toast('Up to date · mail is checked every hour')});}else gmailSync()}if(act==='drive')driveSync();if(act==='meet')meetSync();
  if(act==='brief')makeBrief();if(act==='briefpdf'&&S.brief)pdfFrom(`<h3>Morning brief</h3><div class="muted">${fmtD(TODAY())}</div>${md(S.brief.text)}`,`AI-Bondhu-brief-${TODAY()}.pdf`);
  if(act==='weekpdf')pdfFrom(reportHTML(),`AI-Bondhu-weekly-${TODAY()}.pdf`);
  if(act==='newchat'){CHAT=[];render()}
@@ -1084,8 +1097,26 @@ function bioCard(){const b=window.__bio;if(!b)return'';const on=b.on();
 function bioClick(t){const x=t.closest('[data-bio]');if(!x)return false;const er=document.getElementById('bioErr');
  if(x.dataset.bio==='on'){window.__bio.enable().then(()=>{render();toast('Face lock is on for this device')}).catch(e=>{if(er)er.textContent=e&&e.message||'Could not turn it on'})}
  else{window.__bio.disable();render();toast('Face lock is off for this device')}return true}
+
+let swX=0,swY=0,swEl=null;
+document.addEventListener('touchstart',e=>{const r=e.target.closest('.mrow');if(!r)return;swEl=r;swX=e.touches[0].clientX;swY=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchmove',e=>{if(!swEl)return;const dx=e.touches[0].clientX-swX,dy=e.touches[0].clientY-swY;if(Math.abs(dx)>Math.abs(dy)&&dx<0){swEl.style.transform=`translateX(${dx}px)`;swEl.style.opacity=String(Math.max(.3,1+dx/300))}},{passive:true});
+document.addEventListener('touchend',e=>{if(!swEl)return;const r=swEl;swEl=null;const dx=(e.changedTouches[0]||{}).clientX-swX;if(dx<-90){r.style.transform='translateX(-110%)';r.style.opacity='0';setTimeout(()=>hideMail(r.dataset.mid),180)}else{r.style.transform='';r.style.opacity=''}});
+async function pasteTask(){let txt='';try{txt=(await navigator.clipboard.readText()||'').trim()}catch(e){}
+ if(!txt){toast('Copy the message first (long-press → Copy), then tap this again');return}
+ const first=txt.split('\n')[0].slice(0,110);const meet=/meet|মিটিং|zoom|call|কল|দেখা কর/i.test(txt);
+ if(meet)openForm('event',null,{title:'Meeting: '+first,date:dOff(1),toG:true,link:''});else openForm('task',null,{title:first,note:txt,prio:'med',due:dOff(1)})}
+
+let QK=null;
+function quickCard(){if(isPA()||!window.__quick)return'';
+ return`<section class="card" style="margin-top:16px"><h2>Add from WhatsApp & Gmail (iPhone share button)</h2>
+ <p style="margin:0 0 12px;color:var(--mut);font-size:14px">Select a message in WhatsApp or Gmail → Share → <b>AI Bondhu Task</b> or <b>AI Bondhu Meeting</b>. It lands here in seconds; meetings get a Google Calendar invite with a Meet link within the hour.</p>
+ ${QK?`<div class="banner" style="flex-direction:column;align-items:flex-start;gap:6px"><b>Your private key (keep it secret):</b><code style="word-break:break-all;font-size:13px">${esc(QK)}</code><button class="btn sm" data-qcopy="key">Copy key</button><b style="margin-top:6px">Web address:</b><code style="word-break:break-all;font-size:13px">${esc(window.__quick.url)}</code><button class="btn sm line" data-qcopy="url">Copy address</button><b style="margin-top:6px">apikey:</b><code style="word-break:break-all;font-size:13px">${esc(window.__quick.apikey)}</code><button class="btn sm line" data-qcopy="api">Copy apikey</button></div>`:''}
+ <button class="btn ${QK?'line':''}" data-qkey="1">${QK?'Make a new key (old one stops working)':'Set up — create my key'}</button></section>`}
+function quickClick(t){const k=t.closest('[data-qkey]');if(k){window.__quick.newKey().then(v=>{QK=v;render();toast('Key created — now make the Shortcut')}).catch(()=>toast('Could not create the key'));return true}
+ const c=t.closest('[data-qcopy]');if(c){const v=c.dataset.qcopy==='key'?QK:c.dataset.qcopy==='url'?window.__quick.url:window.__quick.apikey;navigator.clipboard.writeText(v).then(()=>toast('Copied')).catch(()=>toast('Could not copy'));return true}return false}
 /* ================= render ================= */
-const _vconn=V.connect;V.connect=()=>_vconn()+bioCard();
+const _vconn=V.connect;V.connect=()=>_vconn()+quickCard()+bioCard();
 function render(){const L=document.getElementById('lock');
  if(needLock()){document.body.classList.add('locked');M.innerHTML='';L.innerHTML=lockHTML();const p=document.getElementById('mpw');if(p)p.focus();return}
  document.body.classList.remove('locked');L.innerHTML='';
