@@ -99,6 +99,8 @@ main{padding:clamp(18px,3vw,36px) clamp(14px,3vw,40px) 120px;max-width:1320px;wi
 .row .amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .clk{cursor:pointer}
 .tm{font-weight:800;font-variant-numeric:tabular-nums;width:56px;flex:none;font-size:15px;white-space:nowrap}
+.dview{background:var(--soft);border-radius:14px;min-height:120px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:6px}.dview img{max-width:100%;max-height:62vh;display:block}.dview iframe{width:100%;height:62vh;border:0;background:#fff}.dview p{padding:20px;text-align:center;color:var(--mut)}
+.fi{font-size:11px;font-weight:800;letter-spacing:.02em}.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:4px 0 12px}.chk input{margin-top:3px;width:18px;height:18px;accent-color:var(--teal)}
 .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--ink);white-space:nowrap}
 .tag.high,.tag.lapsed,.tag.overdue{background:light-dark(#FDE3E8,#4A1625);color:var(--bad)}
 .tag.med,.tag.check,.tag.pending,.tag.soon{background:light-dark(#FDF0DC,#45300F);color:var(--warn)}
@@ -267,6 +269,9 @@ async function pull(){if(!uid)return;const{data}=await sb.from('app_state').sele
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
 let dict=null;const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){const h={};let rec=null;dict={start(){rec=new SR();rec.lang='bn-BD';rec.interimResults=true;rec.continuous=true;rec.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++){const t=ev.results[i][0].transcript;if(ev.results[i].isFinal)h.f&&h.f({text:t});else h.p&&h.p({text:t})}};rec.onend=()=>h.s&&h.s({state:'idle'});rec.onerror=()=>{};rec.start();h.s&&h.s({state:'listening'});return Promise.resolve()},stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()},onPartial(f){h.p=f},onFinal(f){h.f=f},onState(f){h.s=f}}}
+const docs={async put(id,blob){await ready;const{error}=await sb.storage.from('docs').upload(uid+'/'+id,blob,{contentType:'application/octet-stream',upsert:false});if(error)throw error},
+ async get(id){await ready;const{data,error}=await sb.storage.from('docs').download(uid+'/'+id);if(error)throw error;return data},
+ async del(id){await ready;const{error}=await sb.storage.from('docs').remove([uid+'/'+id]);if(error)throw error}};window.__docs=docs;
 const downloads={async save({filename,data}){const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}};
 window.claude={use:async n=>n==='db'?(await ready,db):n==='dictation'?dict:n==='downloads'?downloads:null};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -314,11 +319,12 @@ life:'<path d="M12 21s-8-4.7-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.3-
 reports:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 17v-4M12 17v-7M15 17v-2"/>',
 connect:'<path d="M9 7H6a5 5 0 0 0 0 10h3M15 7h3a5 5 0 0 1 0 10h-3M8 12h8"/>',
 more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+docs:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16.5h5"/>',
 vault:'<rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/>',
 mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
 send:'<path d="M4 12l16-8-6 16-2.5-6.5z"/>'};
 const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
-const ROUTES=[['home','Dashboard'],['ai','Ask AI Bondhu'],['tasks','Tasks & delegation'],['calendar','Schedule'],['money','Money'],['inbox','Inbox, files & meetings'],['renewals','Renewals & documents'],['vault','Passwords'],['travel','Travel'],['team','Team'],['notes','Notes & decisions'],['goals','Goals & OKR'],['life','Personal life'],['reports','Weekly report'],['connect','Connections & settings']];
+const ROUTES=[['home','Dashboard'],['ai','Ask AI Bondhu'],['tasks','Tasks & delegation'],['calendar','Schedule'],['money','Money'],['inbox','Inbox, files & meetings'],['renewals','Renewals'],['docs','Documents'],['vault','Passwords'],['travel','Travel'],['team','Team'],['notes','Notes & decisions'],['goals','Goals & OKR'],['life','Personal life'],['reports','Weekly report'],['connect','Connections & settings']];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
 const pad=n=>String(n).padStart(2,'0');
@@ -466,7 +472,7 @@ function ctx(){const t7=dOff(7);const ev=[];for(let i=0;i<8;i++)dayEvents(dOff(i
   open_tasks:openTasks().map(t=>({id:t.id,title:t.title,owner:person(t.owner).name,due:t.due,status:STAT[t.status],prio:t.prio,area:t.area,note:t.note})),
   done_last_7_days:S.tasks.filter(t=>t.status==='done'&&t.doneAt&&daysTo(t.doneAt)>=-7).map(t=>t.title),
   my_personal_money_bdt:{net_position:Math.round(netBDT()),this_month_in:Math.round(sum('in')),this_month_out:Math.round(sum('out')),accounts:S.accounts.map(a=>({name:a.name,balance:Math.round(accBal(a)),cur:a.cur})),expected:S.expected.filter(e=>e.status==='expected').map(e=>({from:e.from,amt:e.amt,cur:e.cur,date:e.date,prob:e.prob}))},
-  schedule_next_7_days:ev,renewals:S.renewals.map(r=>({name:r.name,amt:r.amt,cur:r.cur,next:r.next,cycle:r.cycle,status:r.status,kind:r.kind})),
+  schedule_next_7_days:ev,renewals:S.renewals.map(r=>({name:r.name,amt:r.amt,cur:r.cur,next:r.next,cycle:r.cycle,status:r.status,kind:r.kind})),documents:(S.docs||[]).map(d=>({name:d.name,group:d.cat,expires:d.exp||null,added:d.at})),
   trips:S.trips,goals:S.goals.map(g=>({title:g.title,progress:g.progress,due:g.due})),notes:S.notes.slice(-12).map(n=>({title:n.title,body:n.body.slice(0,300),tag:n.tag})),
   unread_important_email:(S.cache.gmail||[]).map(g=>({subject:g.subject,from:g.from})),recent_meetings:(S.cache.meet||[]).map(m=>({title:m.title,at:m.at,actions:m.actions}))}).slice(0,60000)}
 const SYS=()=>`You are AI Bondhu (এআই বন্ধু), the personal executive assistant inside ${S.settings.name}'s own Personal Executive Management System. Reply in the language he writes in — Bangla when he writes Bangla (Bangla script), English otherwise. Be direct and practical, like a sharp chief of staff. Use the DATA below; never invent figures. When he asks you to record, add, assign, schedule or remind something, call the matching tool (you may call several), then confirm briefly what you did. Dates: resolve words like "kal/কাল" (tomorrow), "porshu/পরশু" (day after) from today's date; times are Malaysia time. When asked for a report, brief, plan or list, write it in clean Markdown with short headings and bullet points. Money: BDT is ৳, MYR is RM. The money in DATA (my_personal_money_bdt, accounts, expected) is HIS OWN PERSONAL money — his own bank accounts and wallets — never the company's. He can also ask about Abhijan Group's Odoo ERP: use the odoo_read tool (read-only) for that, and keep company figures clearly separate from his personal money; never add them together or record them as his.`;
@@ -762,12 +768,12 @@ document.addEventListener('submit',async e=>{const id=e.target.id;
  if(id==='vfrm'){e.preventDefault();const f=e.target.elements;const o={name:f.name.value.trim(),url:f.url.value.trim(),user:f.user.value.trim(),pass:f.pass.value,cat:f.cat.value,note:f.note.value,at:TODAY()};if(!o.name||!o.pass){toast('Name and password are needed');return}
   const ex=VAULT.find(v=>v.id===e.target.dataset.id);if(ex)Object.assign(ex,o);else VAULT.push({id:uid(),...o});await persistVault();close();render();toast('Saved in the vault');return}
  if(id==='vchform'){e.preventDefault();const g=x=>document.getElementById(x).value;if(g('c1').length<12||g('c1')!==g('c2')){toast('New passwords must match and be 12+ characters');return}
-  try{const v=S.vault;const k0=await deriveKey(g('c0'),ub(v.salt),v.iter);if(await unseal(k0,v.check)!=='PEMS-OK')throw 0;const items=await unseal(k0,v.items);const voice=S.lock&&S.lock.voice;
-   const salt=crypto.getRandomValues(new Uint8Array(16));const key=await deriveKey(g('c1'),salt,v.iter);S.vault={v:1,salt:b64(salt),iter:v.iter,check:await seal(key,'PEMS-OK'),items:await seal(key,items)};KEY=key;VAULT=items;
+  try{const v=S.vault;const k0=await deriveKey(g('c0'),ub(v.salt),v.iter);if(await unseal(k0,v.check)!=='PEMS-OK')throw 0;const items=await unseal(k0,v.items);const dk0=v.dk?await unseal(k0,v.dk):null;const voice=S.lock&&S.lock.voice;
+   const salt=crypto.getRandomValues(new Uint8Array(16));const key=await deriveKey(g('c1'),salt,v.iter);S.vault={v:1,salt:b64(salt),iter:v.iter,check:await seal(key,'PEMS-OK'),items:await seal(key,items)};if(dk0)S.vault.dk=await seal(key,dk0);KEY=key;VAULT=items;
    if(voice){S.lock.voice=null;toast('Password changed — set your voice phrase again')}else toast('Master password changed');save();close();render()}catch(err){toast('Current password is wrong')}return}
  if(e.target.id==='aiForm'){e.preventDefault();const i=document.getElementById('aiIn');const v=i.value;window._draft='';i.value='';ask(v);return}
  const ck=e.target.closest('[data-addck]');if(ck){e.preventDefault();const t=S.trips.find(x=>x.id===ck.dataset.addck);const v=ck.elements.ck.value.trim();if(t&&v){t.checklist.push({t:v,d:false});save();render()}}});
-document.addEventListener('click',e=>{const t=e.target;
+document.addEventListener('click',e=>{const t=e.target;if(docClick(t))return;
  const q=document.getElementById('qa');
  if(t.closest('#fab')){q.classList.toggle('on');return}
  const qb=t.closest('[data-q]');if(qb){q.classList.remove('on');openForm(qb.dataset.q);return}
@@ -820,8 +826,8 @@ document.addEventListener('click',e=>{const t=e.target;
  if(act==='import'){SH.innerHTML=`<h3>Restore backup</h3><div class="fld"><label for="imp">Paste your backup text</label><textarea id="imp"></textarea></div><div class="acts"><button class="btn line" data-a="close">Cancel</button><button class="btn" id="doImp">Restore</button></div>`;OV.classList.add('on');
   document.getElementById('doImp').onclick=()=>{try{const d=JSON.parse(document.getElementById('imp').value);if(!d||!Array.isArray(d.tasks))throw 0;undoSnap=JSON.stringify(S);S=migrate({...EMPTY(),...d});save();close();render();toast('Backup restored',true)}catch(e){toast('That backup text is not valid')}}}
 });
-document.addEventListener('change',e=>{if(e.target.id==='csvIn'&&e.target.files[0]){importCSV(e.target.files[0]);e.target.value=''}});
-document.addEventListener('input',e=>{if(e.target.id==='vq'){vq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('vq');if(n){n.focus();n.setSelectionRange(p,p)}}if(e.target.id==='nq'){window._nq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('nq');if(n){n.focus();n.setSelectionRange(p,p)}}
+document.addEventListener('change',e=>{if(e.target.id==='d_file'&&e.target.files[0]){const n=document.getElementById('d_name');if(n&&!n.value)n.value=e.target.files[0].name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ')}if(e.target.id==='csvIn'&&e.target.files[0]){importCSV(e.target.files[0]);e.target.value=''}});
+document.addEventListener('input',e=>{if(e.target.id==='dq'){dq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('dq');if(n){n.focus();n.setSelectionRange(p,p)}return}if(e.target.id==='vq'){vq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('vq');if(n){n.focus();n.setSelectionRange(p,p)}}if(e.target.id==='nq'){window._nq=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('nq');if(n){n.focus();n.setSelectionRange(p,p)}}
  if(e.target.id==='aiIn'){window._draft=e.target.value;e.target.style.height='auto';e.target.style.height=Math.min(160,e.target.scrollHeight)+'px'}});
 
 /* ================= voice ================= */
@@ -847,14 +853,14 @@ async function seal(key,obj){const iv=crypto.getRandomValues(new Uint8Array(12))
 async function unseal(key,box){return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(box.iv)},key,ub(box.ct))))}
 const sha=async s=>b64(await crypto.subtle.digest('SHA-256',enc.encode(s)));
 const normP=s=>String(s).toLowerCase().normalize('NFC').replace(/[\s\p{P}\p{S}]/gu,'');
-let vbuf='';let KEY=null,VAULT=null,UNLOCKED=false,VOICE_OK=false,vErr='',vTries=0,micMode='ai',enroll1='',vq='',vcat='all',lastAct=Date.now();const SHOWN=new Set();
+let vbuf='';let DK=null,KEY=null,VAULT=null,UNLOCKED=false,VOICE_OK=false,vErr='',vTries=0,micMode='ai',enroll1='',vq='',vcat='all',lastAct=Date.now();const SHOWN=new Set();
 const voiceNeeded=()=>!!(S.lock&&S.lock.voice&&DICT);
 const needLock=()=>!!(S.vault&&S.lock&&S.lock.on&&!(UNLOCKED&&(VOICE_OK||!voiceNeeded())));
 async function createVault(pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iter=310000;const key=await deriveKey(pw,salt,iter);
  S.vault={v:1,salt:b64(salt),iter,check:await seal(key,'PEMS-OK'),items:await seal(key,[])};S.lock=S.lock||{on:true,voice:null};KEY=key;VAULT=[];UNLOCKED=true;VOICE_OK=true;save()}
 async function unlockVault(pw){const v=S.vault;const key=await deriveKey(pw,ub(v.salt),v.iter);if(await unseal(key,v.check)!=='PEMS-OK')throw 0;KEY=key;VAULT=await unseal(key,v.items)}
 async function persistVault(){S.vault.items=await seal(KEY,VAULT);save()}
-function relock(msg){KEY=null;VAULT=null;UNLOCKED=false;VOICE_OK=false;vTries=0;SHOWN.clear();if(listening&&DICT)DICT.stop().catch(()=>{});render();if(msg)toast(msg)}
+function relock(msg){DK=null;KEY=null;VAULT=null;UNLOCKED=false;VOICE_OK=false;vTries=0;SHOWN.clear();if(listening&&DICT)DICT.stop().catch(()=>{});render();if(msg)toast(msg)}
 ['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now()},true));
 setInterval(()=>{if((KEY||UNLOCKED)&&Date.now()-lastAct>10*60e3)relock('Locked after 10 minutes without use')},20e3);
 function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
@@ -910,6 +916,80 @@ function enrollHTML(){const st=micMode==='enroll2'?2:1;return`<h3>Voice phrase</
  <button type="button" class="mic venr ${listening?'on':''}" data-a="vrec" aria-label="${listening?'Stop':'Record'}">${svgI('mic')}</button><p id="vlive" style="text-align:center;min-height:24px;font-weight:600;margin:0 0 10px">${listening?'Listening… tap again when done':''}</p>
  <p style="font-size:13px;color:var(--mut);margin:0">It checks the words, not the sound of your voice. Works in Chrome and the Claude desktop app.</p><div class="acts"><button type="button" class="btn line" data-a="close">Cancel</button></div>`}
 function refreshVoiceUI(){const b=document.getElementById('venrBox');if(b&&OV.classList.contains('on')){b.innerHTML=enrollHTML();return}if(document.body.classList.contains('locked'))render()}
+
+/* ================= documents (files in private online storage; extra-lock ones encrypted with a key held inside the vault) ================= */
+let dcat='all',dq='',DURL=null;
+const DOCS=()=>(S.docs=S.docs||[]);
+const fsz=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round((b||0)/1024))+' KB';
+const DCATS=[['company','Company'],['personal','Personal']];
+const dLabel=k=>(DCATS.find(c=>c[0]===k)||['','Other'])[1];
+const dKind=t=>t.startsWith('image/')?'IMG':t==='application/pdf'?'PDF':'DOC';
+async function docKey(){if(DK)return DK;if(!KEY)throw new Error('locked');const v=S.vault;let raw;
+ if(v.dk)raw=ub(await unseal(KEY,v.dk));else{raw=crypto.getRandomValues(new Uint8Array(32));v.dk=await seal(KEY,b64(raw));save()}
+ DK=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);return DK}
+function syncDocRen(d){const i=S.renewals.findIndex(r=>r.docId===d.id);
+ if(!d.exp){if(i>=0)S.renewals.splice(i,1);return}
+ const r={name:d.name,prov:dLabel(d.cat),amt:0,cur:'BDT',next:d.exp,cycle:'once',status:'active',kind:'doc',note:'Saved in Documents',docId:d.id};
+ if(i>=0)Object.assign(S.renewals[i],r);else S.renewals.push({id:uid(),...r})}
+function openDocForm(id){const d=id?DOCS().find(x=>x.id===id):null;close();
+ SH.innerHTML=`<h3>${d?'Edit document':'Add document'}</h3><div id="dfrm" data-id="${d?esc(d.id):''}">
+ ${d?'':`<div class="fld"><label for="d_file">File — PDF, photo or Office file (max 50 MB)</label><input id="d_file" type="file" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"></div>`}
+ <div class="fld"><label for="d_name">Name</label><input id="d_name" value="${esc(d?d.name:'')}" placeholder="e.g. Trade licence 2026"></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="fld"><label for="d_cat">Group</label><select id="d_cat">${DCATS.map(([k,l])=>`<option value="${k}" ${(d?d.cat:dcat==='personal'?'personal':'company')===k?'selected':''}>${l}</option>`).join('')}</select></div>
+ <div class="fld"><label for="d_exp">Expiry date (optional)</label><input id="d_exp" type="date" value="${esc(d&&d.exp||'')}"></div></div>
+ <div class="fld"><label for="d_note">Note</label><textarea id="d_note">${esc(d?d.note:'')}</textarea></div>
+ ${d?'':`<label class="chk"><input type="checkbox" id="d_enc"><span><b>Extra lock</b> — encrypt with your master password before upload. Use for passport, NID, bank papers.${S.vault?(KEY?'':' Unlock Passwords first.'):' Create a Passwords vault first.'}</span></label>`}
+ <div class="od" id="dErr" style="min-height:20px;font-size:14px"></div>
+ <div class="acts"><button type="button" class="btn line" data-a="close">Cancel</button><button type="button" class="btn" id="dSave" data-dsave="1">${d?'Save':'Upload'}</button></div></div>`;OV.classList.add('on')}
+async function saveDoc(){const g=i=>document.getElementById(i);const box=g('dfrm');if(!box)return;const er=g('dErr');
+ const o={name:g('d_name').value.trim(),cat:g('d_cat').value,exp:g('d_exp').value,note:g('d_note').value};
+ const id=box.dataset.id;if(id){const d=DOCS().find(x=>x.id===id);if(!d)return;if(!o.name){er.textContent='Give it a name';return}Object.assign(d,o);syncDocRen(d);save();close();render();toast('Saved');return}
+ const f=g('d_file').files[0];if(!f){er.textContent='Choose a file first';return}if(f.size>50*1048576){er.textContent='This file is over 50 MB';return}
+ if(!window.__docs){er.textContent='Uploads work in the AI Bondhu app on your phone or laptop';return}
+ const encOn=g('d_enc').checked;if(encOn&&!KEY){er.textContent=S.vault?'Unlock Passwords first, then try again':'Create a Passwords vault first';return}
+ if(!o.name)o.name=f.name.replace(/\.[^.]+$/,'');const btn=g('dSave');btn.disabled=true;er.textContent='Uploading…';
+ try{const did=uid()+uid();let body=f,iv=null;
+  if(encOn){const k=await docKey();const ivb=crypto.getRandomValues(new Uint8Array(12));body=new Blob([await crypto.subtle.encrypt({name:'AES-GCM',iv:ivb},k,await f.arrayBuffer())]);iv=b64(ivb)}
+  await window.__docs.put(did,body);
+  const d={id:did,...o,file:f.name,type:f.type||'application/octet-stream',size:f.size,enc:encOn,iv,at:TODAY()};DOCS().push(d);syncDocRen(d);save();close();render();toast(o.exp?'Document saved — expiry added to Renewals':'Document saved')}
+ catch(e){btn.disabled=false;er.textContent='Upload failed — check your internet and try again'}}
+async function docBlob(d){const raw=await window.__docs.get(d.id);
+ if(d.enc){const k=await docKey();return new Blob([await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(d.iv)},k,await raw.arrayBuffer())],{type:d.type})}
+ return new Blob([raw],{type:d.type})}
+async function openDoc(id){const d=DOCS().find(x=>x.id===id);if(!d)return;
+ if(!window.__docs){toast('Open files in the AI Bondhu app on your phone or laptop');return}
+ if(d.enc&&!KEY){toast('This one has the extra lock — unlock Passwords first');location.hash='#vault';return}
+ close();SH.innerHTML=`<h3>${esc(d.name)}</h3><p style="margin:-4px 0 12px;color:var(--mut);font-size:14px">${dLabel(d.cat)} · ${fsz(d.size)} · ${esc(d.file||'')}${d.exp?' · expires '+fmtD(d.exp):''}${d.enc?' · extra lock':''}</p>${d.note?`<p style="margin:0 0 12px;font-size:14px">${esc(d.note)}</p>`:''}
+ <div id="dview" class="dview"><p>Opening…</p></div>
+ <div class="acts"><button type="button" class="btn del" data-ddel="${esc(d.id)}">Delete</button><button type="button" class="btn line" data-dedit="${esc(d.id)}">Edit</button><button type="button" class="btn line" data-dshare="${esc(d.id)}">Share / save</button><button type="button" class="btn" data-a="close">Close</button></div>`;OV.classList.add('on');
+ try{const b=await docBlob(d);if(DURL)URL.revokeObjectURL(DURL);DURL=URL.createObjectURL(b);const v=document.getElementById('dview');if(!v)return;
+  v.innerHTML=d.type.startsWith('image/')?`<img src="${DURL}" alt="${esc(d.name)}">`:d.type==='application/pdf'?`<iframe src="${DURL}" title="${esc(d.name)}"></iframe>`:`<p>No preview for this file type. Tap “Share / save” to open it in another app.</p>`}
+ catch(e){const v=document.getElementById('dview');if(v)v.innerHTML='<p>Could not open this file. Check your internet and try again.</p>'}}
+async function shareDoc(id){const d=DOCS().find(x=>x.id===id);if(!d)return;try{const b=await docBlob(d);const fn=d.file||d.name;const file=new File([b],fn,{type:d.type});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:d.name})}catch(e){}return}
+ const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}catch(e){toast('Could not get the file — try again')}}
+async function delDoc(id){try{await window.__docs.del(id)}catch(e){}S.docs=DOCS().filter(x=>x.id!==id);S.renewals=S.renewals.filter(r=>r.docId!==id);save();close();render();toast('Document deleted')}
+function docClick(t){
+ const a=t.closest('[data-a="dadd"]');if(a){openDocForm();return true}
+ if(t.closest('[data-dsave]')){saveDoc();return true}
+ const o=t.closest('[data-dopen]');if(o){openDoc(o.dataset.dopen);return true}
+ const c=t.closest('[data-dcat]');if(c){dcat=c.dataset.dcat;render();return true}
+ const ed=t.closest('[data-dedit]');if(ed){openDocForm(ed.dataset.dedit);return true}
+ const sh=t.closest('[data-dshare]');if(sh){shareDoc(sh.dataset.dshare);return true}
+ const dl=t.closest('[data-ddel]');if(dl){if(dl.dataset.sure){delDoc(dl.dataset.ddel)}else{dl.dataset.sure='1';dl.textContent='Tap again to delete';setTimeout(()=>{if(dl.isConnected){delete dl.dataset.sure;dl.textContent='Delete'}},4000)}return true}
+ return false}
+V.docs=()=>{const all=DOCS();const q=dq.toLowerCase();
+ const L=all.filter(d=>(dcat==='all'||d.cat===dcat)&&(!q||(d.name+' '+(d.note||'')+' '+(d.file||'')).toLowerCase().includes(q))).sort((a,b)=>b.at.localeCompare(a.at)||a.name.localeCompare(b.name));
+ const used=all.reduce((s,d)=>s+(d.size||0),0);const pc=Math.min(100,used/1073741824*100);
+ const soon=all.filter(d=>d.exp&&daysTo(d.exp)<=90).sort((a,b)=>a.exp.localeCompare(b.exp));
+ const tg=d=>{if(!d.exp)return'';const n=daysTo(d.exp);return`<span class="tag ${n<0?'overdue':n<=60?'soon':''}">${n<0?'Expired':n===0?'Today':n<=60?'In '+n+' days':'Valid'}</span>`};
+ return head('Documents','Company and personal papers in one place — stored online, only you can open them.',window.__PWA?`<button class="btn" data-a="dadd">+ Add document</button>`:'')+
+ (window.__PWA?'':`<div class="banner"><span>Upload and open files in the AI Bondhu app on your phone or laptop. The list here stays in sync.</span></div>`)+
+ `<div class="fld" style="max-width:420px"><input id="dq" placeholder="Search documents" aria-label="Search documents" value="${esc(dq)}"></div>
+ <div class="seg">${[['all','All'],...DCATS].map(([k,l])=>`<button data-dcat="${k}" class="${dcat===k?'on':''}">${l} · ${k==='all'?all.length:all.filter(d=>d.cat===k).length}</button>`).join('')}</div>
+ <div class="grid"><section class="card c8"><div class="list">${L.map(d=>`<div class="row clk" data-dopen="${esc(d.id)}" role="button" tabindex="0"><div class="av fi">${dKind(d.type)}</div><div class="t"><b>${esc(d.name)}</b><small>${dLabel(d.cat)} · ${fsz(d.size)} · added ${fmtD(d.at)}${d.exp?' · expires '+fmtD(d.exp):''}${d.enc?' · extra lock':''}</small></div>${tg(d)}</div>`).join('')||`<div class="empty">${all.length?'Nothing matches.':'No documents yet. Tap “+ Add document” to upload your first one — a PDF, or a photo straight from the camera.'}</div>`}</div></section>
+ <section class="card c4"><h2>Storage</h2><div class="bar"><i style="width:${Math.max(pc,used?1:0).toFixed(1)}%"></i></div><p style="margin:8px 0 0;font-size:14px;color:var(--mut)">${fsz(used)} of 1 GB used · ${all.length} file${all.length===1?'':'s'}</p>
+ <h2 style="margin-top:20px">Expiring soon</h2><div class="list">${soon.map(d=>`<div class="row clk" data-dopen="${esc(d.id)}"><div class="t"><b>${esc(d.name)}</b><small>${fmtD(d.exp)}</small></div>${tg(d)}</div>`).join('')||'<div class="empty">Nothing expires in the next 90 days.</div>'}</div></section></div>`};
 
 /* ================= render ================= */
 function render(){const L=document.getElementById('lock');
