@@ -1,8 +1,15 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.abhijangroup.aibondhu",
-        "sha256_cert_fingerprints": ["44:12:9F:EB:11:F9:43:32:07:5C:51:FF:E9:B5:0A:98:46:DD:55:99:92:09:3C:B1:63:C7:CB:33:EC:67:65:50"]
-      }
-    }]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.abhijangroup.aibondhu",
+      "sha256_cert_fingerprints": [
+        "44:12:9F:EB:11:F9:43:32:07:5C:51:FF:E9:B5:0A:98:46:DD:55:99:92:09:3C:B1:63:C7:CB:33:EC:67:65:50",
+        "A3:ED:AA:E5:AA:AE:BB:42:CA:E1:89:3B:53:AD:71:A4:64:71:AD:83:8F:AD:D6:F4:79:25:BF:8D:E2:88:17:DD"
+      ]
+    }
+  }
+]
