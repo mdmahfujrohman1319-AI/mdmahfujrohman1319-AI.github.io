@@ -259,7 +259,7 @@ let ROLE=null,OWNER_ID=null,PANAME='',base=null,seen=0;
 async function done(u){F.dataset.ok='';faceLock();uid=u.id;try{const{data}=await sb.rpc('my_role');ROLE=data&&data.role||null;PANAME=data&&data.name||''}catch(e){}
  if(!ROLE){await sb.auth.signOut();uid=null;$('auErr').textContent='This account has no access';return}
  window.__ROLE=ROLE;window.__PANAME=PANAME;if(ROLE==='pa'){try{localStorage.removeItem('pems_ceo_v1')}catch(e){}}
- A.classList.add('off');readyRes()}
+ A.classList.add('off');readyRes();setTimeout(()=>{if(F.classList.contains('off'))offerBio()},1500)}
 const fill=st=>{['tasks','people','events','trips','notes','renewals','docs','accounts','tx','expected','goals','habits'].forEach(k=>{if(!Array.isArray(st[k]))st[k]=[]});st.cache=st.cache||{};st.moneyClean=true;return st};
 async function remote(){if(ROLE==='pa'){const{data,error}=await sb.rpc('pa_get');if(error)throw error;OWNER_ID=data.owner;return fill(data.state)}
  const{data,error}=await sb.from('app_state').select('state').eq('user_id',uid).maybeSingle();if(error)throw error;return data&&data.state&&Object.keys(data.state).length?data.state:null}
@@ -284,6 +284,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
  else if(localStorage.getItem(BK)&&hiddenAt&&Date.now()-hiddenAt<60000&&F.dataset.ok==='1')F.classList.add('off')});
 F.addEventListener('transitionend',()=>{});
 const _fb=$('faceBtn').onclick;$('faceBtn').onclick=async()=>{await _fb();if(F.classList.contains('off'))F.dataset.ok='1'};
+async function offerBio(){try{if(localStorage.getItem(BK)||localStorage.getItem('aib-face-asked'))return;if(!window.PublicKeyCredential||!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))return}catch(e){return}
+ const o=document.createElement('div');o.id='faceOffer';o.style.cssText='position:fixed;inset:0;z-index:205;background:rgba(4,31,78,.55);display:flex;align-items:flex-end;justify-content:center';
+ o.innerHTML='<div style="background:#fff;color:#041F4E;width:min(480px,100%);border-radius:22px 22px 0 0;padding:24px 22px calc(24px + env(safe-area-inset-bottom));font-family:inherit"><h3 style="margin:0 0 8px;font-size:20px">Lock AI Bondhu with Face ID?</h3><p style="margin:0 0 16px;color:#4a5a78;font-size:15px">Every time the app opens it will ask for Face ID (Windows Hello on a laptop). Nobody holding your phone can open it.</p><div id="foErr" style="color:#C0264B;font-size:14px;min-height:18px;margin-bottom:8px"></div><button id="foYes" style="width:100%;min-height:50px;border:0;border-radius:14px;background:#0DA59E;color:#fff;font-size:16px;font-weight:700;margin-bottom:8px">Turn on Face ID lock</button><button id="foNo" style="width:100%;min-height:46px;border:0;background:none;color:#4a5a78;font-size:15px">Not now</button></div>';
+ document.body.appendChild(o);
+ o.querySelector('#foYes').onclick=async()=>{try{await window.__bio.enable();localStorage.setItem('aib-face-asked','1');o.remove()}catch(e){o.querySelector('#foErr').textContent=e&&e.message||'Could not turn it on — try again'}};
+ o.querySelector('#foNo').onclick=()=>{localStorage.setItem('aib-face-asked','1');o.remove()}}
 window.__bio={on:()=>!!localStorage.getItem(BK),
  async enable(){if(!window.PublicKeyCredential||!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))throw new Error('This device has no Face ID / fingerprint that the app can use');
   const c=await navigator.credentials.create({publicKey:{challenge:rb(32),rp:{name:'AI Bondhu',id:location.hostname},user:{id:rb(16),name:'AI Bondhu lock',displayName:'AI Bondhu lock'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
