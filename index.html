@@ -257,7 +257,7 @@ const sb=window.supabase.createClient(SBURL,SBKEY,{auth:{persistSession:true,aut
 let uid=null,readyRes;const ready=new Promise(r=>readyRes=r);
 const A=document.getElementById('auth'),$=id=>document.getElementById(id);
 let ROLE=null,OWNER_ID=null,PANAME='',base=null,seen=0;
-async function done(u){F.dataset.ok='';faceLock();uid=u.id;try{const{data}=await sb.rpc('my_role');ROLE=data&&data.role||null;PANAME=data&&data.name||''}catch(e){}
+async function done(u){F.dataset.ok='';const fs=Number(localStorage.getItem('aib-fskip')||0);localStorage.removeItem('aib-fskip');if(Date.now()-fs<60000){F.dataset.ok='1'}else faceLock();uid=u.id;try{const{data}=await sb.rpc('my_role');ROLE=data&&data.role||null;PANAME=data&&data.name||''}catch(e){}
  if(!ROLE){await sb.auth.signOut();uid=null;$('auErr').textContent='This account has no access';return}
  window.__ROLE=ROLE;window.__PANAME=PANAME;if(ROLE==='pa'){try{localStorage.removeItem('pems_ceo_v1')}catch(e){}}
  A.classList.add('off');readyRes();setTimeout(()=>{if(F.classList.contains('off'))offerBio()},1500)}
@@ -284,7 +284,7 @@ $('faceAlt').onclick=async()=>{await sb.auth.signOut();F.classList.add('off');lo
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){hiddenAt=Date.now();if(localStorage.getItem(BK))F.classList.remove('off')}
  else if(localStorage.getItem(BK)&&hiddenAt&&Date.now()-hiddenAt<60000&&F.dataset.ok==='1')F.classList.add('off')});
 F.addEventListener('transitionend',()=>{});
-const _fb=$('faceBtn').onclick;$('faceBtn').onclick=async()=>{await _fb();if(F.classList.contains('off'))F.dataset.ok='1'};
+const _fb=$('faceBtn').onclick;$('faceBtn').onclick=async()=>{await _fb();if(F.classList.contains('off')){F.dataset.ok='1';if(window.__google&&gNeedsSilent()){localStorage.setItem('aib-gtry',String(Date.now()));localStorage.setItem('aib-fskip',String(Date.now()));gAuth(true)}}};
 async function offerBio(){try{if(localStorage.getItem(BK)||localStorage.getItem('aib-face-asked'))return;if(!window.PublicKeyCredential||!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()))return}catch(e){return}
  const o=document.createElement('div');o.id='faceOffer';o.style.cssText='position:fixed;inset:0;z-index:205;background:rgba(4,31,78,.55);display:flex;align-items:flex-end;justify-content:center';
  o.innerHTML='<div style="background:#fff;color:#041F4E;width:min(480px,100%);border-radius:22px 22px 0 0;padding:24px 22px calc(24px + env(safe-area-inset-bottom));font-family:inherit"><h3 style="margin:0 0 8px;font-size:20px">Lock AI Bondhu with Face ID?</h3><p style="margin:0 0 16px;color:#4a5a78;font-size:15px">Every time the app opens it will ask for Face ID (Windows Hello on a laptop). Nobody holding your phone can open it.</p><div id="foErr" style="color:#C0264B;font-size:14px;min-height:18px;margin-bottom:8px"></div><button id="foYes" style="width:100%;min-height:50px;border:0;border-radius:14px;background:#0DA59E;color:#fff;font-size:16px;font-weight:700;margin-bottom:8px">Turn on Face ID lock</button><button id="foNo" style="width:100%;min-height:46px;border:0;background:none;color:#4a5a78;font-size:15px">Not now</button></div>';
@@ -296,6 +296,34 @@ window.__bio={on:()=>!!localStorage.getItem(BK),
   const c=await navigator.credentials.create({publicKey:{challenge:rb(32),rp:{name:'AI Bondhu',id:location.hostname},user:{id:rb(16),name:'AI Bondhu lock',displayName:'AI Bondhu lock'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
   localStorage.setItem(BK,b64u(c.rawId));F.dataset.ok='1'},
  disable(){localStorage.removeItem(BK)}};
+
+/* ---- Google (Gmail + Calendar) straight from the app: OAuth token in this browser only ---- */
+const GCID='266248449189-cc32qe6rp7nio19koogo7e6r0cvhcs9i.apps.googleusercontent.com',GSC='https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events openid email';
+const GK='aib-gtok';
+(function(){const h=location.hash;if(h.includes('access_token=')||h.includes('error=')){const q=new URLSearchParams(h.slice(1));const st=localStorage.getItem('aib-gstate');
+ if(q.get('access_token')&&q.get('state')===st){localStorage.setItem(GK,JSON.stringify({t:q.get('access_token'),exp:Date.now()+(Number(q.get('expires_in')||3600)-120)*1000}));localStorage.setItem('aib-gconn','1');localStorage.removeItem('aib-gfail')}
+ else if(q.get('error')&&localStorage.getItem('aib-gconn'))localStorage.setItem('aib-gfail',String(Date.now()));
+ localStorage.removeItem('aib-gstate');history.replaceState(null,'','/'+(localStorage.getItem('aib-gret')||''));localStorage.removeItem('aib-gret')}})();
+function gAuth(silent){const st=Math.random().toString(36).slice(2)+Date.now();localStorage.setItem('aib-gstate',st);localStorage.setItem('aib-gret',location.hash&&!location.hash.includes('token')?location.hash:'');
+ const u=new URL('https://accounts.google.com/o/oauth2/v2/auth');const em=localStorage.getItem('aib-gemail');
+ Object.entries({client_id:GCID,redirect_uri:location.origin+'/',response_type:'token',scope:GSC,include_granted_scopes:'true',state:st,prompt:silent?'none':'consent'}).forEach(([k,v])=>u.searchParams.set(k,v));if(em)u.searchParams.set('login_hint',em);
+ location.assign(u.toString())}
+function gTok(){try{const o=JSON.parse(localStorage.getItem(GK)||'null');return o&&o.exp>Date.now()?o.t:null}catch(e){return null}}
+function gNeedsSilent(){return localStorage.getItem('aib-gconn')&&!gTok()&&!(Number(localStorage.getItem('aib-gfail')||0)>Date.now()-10*60e3)&&!(Number(localStorage.getItem('aib-gtry')||0)>Date.now()-5*60e3)}
+async function gFetch(url,opt){const t=gTok();if(!t){if(gNeedsSilent()&&document.getElementById('face').classList.contains('off')&&uid){localStorage.setItem('aib-fskip',String(Date.now()));localStorage.setItem('aib-gtry',String(Date.now()));gAuth(true)}throw{code:'unavailable'}}
+ const r=await fetch(url,{...(opt||{}),headers:{...((opt||{}).headers||{}),Authorization:'Bearer '+t}});if(r.status===401){localStorage.removeItem(GK);throw{code:'unavailable'}}if(!r.ok)throw new Error('Google '+r.status);return r.json()}
+const H=(m,n)=>((m.payload&&m.payload.headers)||[]).find(x=>x.name.toLowerCase()===n.toLowerCase())?.value||'';
+const gmcp={async callTool(server,tool,i){
+ if(server==='Gmail'&&tool==='search_threads'){const L=await gFetch('https://gmail.googleapis.com/gmail/v1/users/me/threads?maxResults='+(i.pageSize||12)+'&q='+encodeURIComponent(i.query||''));
+  const th=await Promise.all((L.threads||[]).map(async x=>{const d=await gFetch('https://gmail.googleapis.com/gmail/v1/users/me/threads/'+x.id+'?format=metadata&metadataHeaders=Subject&metadataHeaders=From');const m=(d.messages||[])[0]||{};return{id:x.id,viewUrl:'https://mail.google.com/mail/u/0/#inbox/'+x.id,messages:[{subject:H(m,'Subject'),sender:H(m,'From'),snippet:m.snippet||x.snippet||''}]}}));return{threads:th}}
+ if(server==='Google Calendar'&&tool==='list_events'){const z=v=>new Date(v).toISOString();const d=await gFetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults='+(i.pageSize||150)+'&timeMin='+encodeURIComponent(z(i.startTime))+'&timeMax='+encodeURIComponent(z(i.endTime)));return{events:d.items||[]}}
+ if(server==='Google Calendar'&&tool==='create_event'){const tz='Asia/Kuala_Lumpur';const body={summary:i.summary,description:i.description||'',start:{dateTime:i.startTime,timeZone:tz},end:{dateTime:i.endTime,timeZone:tz},attendees:(i.attendees||[]).map(a=>({email:a.email}))};
+  if(i.addGoogleMeetUrl)body.conferenceData={createRequest:{requestId:'aib'+Date.now(),conferenceSolutionKey:{type:'hangoutsMeet'}}};
+  return gFetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1&sendUpdates=all',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+ throw{code:'unavailable'}}};
+window.__google={on:()=>!!localStorage.getItem('aib-gconn'),email:()=>localStorage.getItem('aib-gemail')||'',connect:()=>gAuth(false),
+ disconnect(){const t=gTok();if(t)fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t),{method:'POST'}).catch(()=>{});['aib-gconn',GK,'aib-gemail','aib-gfail'].forEach(k=>localStorage.removeItem(k))}};
+if(gTok()&&!localStorage.getItem('aib-gemail'))gFetch('https://www.googleapis.com/oauth2/v3/userinfo').then(u=>{if(u&&u.email)localStorage.setItem('aib-gemail',u.email)}).catch(()=>{});
 const db={doc(path){return{
  async get(){await ready;if(path==='pems/state'){const st=await remote();if(!st)return null;base=st;seen=st._at||0;return{state:JSON.stringify(st)}}
   if(path==='pems/brief'){const{data}=await sb.from('brief').select('text,at').eq('user_id',uid).maybeSingle();return data&&data.text?{text:data.text,at:Date.parse(data.at)}:null}return null},
@@ -324,7 +352,7 @@ const team={async list(){await ready;const{data,error}=await sb.rpc('pa_list');i
 window.__pull=pull;
 window.__quick={url:SBURL+'/rest/v1/rpc/quick_add',apikey:SBKEY,async newKey(){await ready;const{data,error}=await sb.rpc('quick_token_new');if(error)throw error;return data}};
 const downloads={async save({filename,data}){const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}};
-window.claude={use:async n=>n==='db'?(await ready,db):n==='dictation'?dict:n==='downloads'?downloads:null};
+window.claude={use:async n=>n==='mcp'?(window.__google.on()?gmcp:null):n==='db'?(await ready,db):n==='dictation'?dict:n==='downloads'?downloads:null};
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
 })();
 </script>
@@ -527,7 +555,9 @@ async function meetSync(quiet){try{const since=new Date(Date.now()-14*864e5).toI
   const txt=v=>typeof v==='string'?v:v&&(v.markdown_formatted||v.text||v.summary||'')||'';
   S.cache.meet=(findArr(p)||[]).slice(0,10).map(m=>({id:String(m.recording_id||m.id||uid()),title:String(m.title||m.meeting_title||'Meeting').slice(0,120),at:String(m.created_at||m.recording_start_time||m.scheduled_start_time||'').slice(0,10),url:safeUrl(m.url||m.share_url),summary:txt(m.summary||m.default_summary).slice(0,2500),actions:(m.action_items||[]).map(a=>({t:String(a.description||a.text||a.title||'').slice(0,200),who:String(a.assignee&&(a.assignee.name||a.assignee.email)||'')})).filter(a=>a.t)}));
   S.cache.meetAt=Date.now();save(true);if(!quiet)toast('Meetings updated')}catch(e){if(!quiet)toast('Could not reach Fathom')}render()}
-let synced=false;function autoSync(){if(synced)return;synced=true;const old=k=>!S.cache[k]||Date.now()-S.cache[k]>30*60e3;
+setInterval(()=>{if(document.visibilityState==='visible'&&window.__google&&window.__google.on()){gmailSync(true);gSync(true)}},120000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&window.__google&&window.__google.on()){gmailSync(true);gSync(true)}});
+let synced=false;function autoSync(){if(synced)return;synced=true;const old=k=>!S.cache[k]||Date.now()-S.cache[k]>(window.__google&&window.__google.on()?0:30*60e3);
  gSync(true);if(old('gmailAt'))gmailSync(true)}
 
 /* ================= AI assistant ================= */
@@ -604,7 +634,7 @@ const taskRow=t=>{const p=person(t.owner);return`<div class="row"><button class=
 const mailList=()=>{const h=new Set(S.mailHide||[]);return(S.cache.gmail||[]).filter(g=>!h.has(g.id))};
 const mailRow=(g,full)=>`<div class="row mrow" data-mid="${esc(g.id)}"><div class="t"><b>${esc(g.subject)}</b><small>${esc(g.from)}</small>${full&&g.snippet?`<small>${esc(g.snippet)}</small>`:''}</div><div class="mact">${full&&g.url?`<a class="btn sm line" href="${esc(g.url)}" target="_blank" rel="noopener">Open</a>`:''}<button class="btn sm ghost" data-mailtask="${esc(g.id)}">Task</button><button class="btn sm ghost" data-mailmeet="${esc(g.id)}">Meeting</button><button class="mx" data-maildis="${esc(g.id)}" aria-label="Remove from list">×</button></div></div>`;
 function hideMail(id){S.mailHide=[...(S.mailHide||[]).filter(x=>x!==id),id].slice(-300);save();render()}
-const mailEmpty=()=>S.cache.gmailAt?'Inbox zero for important mail.':(window.__PWA?'Mail appears here within the hour.':'Tap Refresh to read your Gmail.');
+const mailEmpty=()=>S.cache.gmailAt?'Inbox zero for important mail.':(window.__PWA&&!(window.__google&&window.__google.on())?'Connect Google in Connections & settings to see mail here.':'Tap Refresh to read your Gmail.');
 const ago=ts=>{if(!ts)return'never';const m=Math.round((Date.now()-ts)/60e3);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 
 /* ================= Day ring ================= */
@@ -816,7 +846,7 @@ SH.addEventListener('submit',e=>{e.preventDefault();if(!cur)return;const fm=e.ta
  if(kind==='goal')o.progress=Math.max(0,Math.min(100,o.progress));
  if(c.n==='tasks'){const prev=id&&S.tasks.find(x=>x.id===id);if(o.status==='done'&&(!prev||prev.status!=='done'))o.doneAt=TODAY()}
  let rec;if(id){rec=S[c.n].find(x=>x.id===id);Object.assign(rec,o)}else{rec={...c.d(),...o,id:uid()};S[c.n].push(rec)}
- if(kind==='event'&&toG&&window.__PWA){rec.gq={emails:gE||''};save();close();render();toast('Saved — Google Calendar + Meet link will be added within the hour');return}
+ if(kind==='event'&&toG&&window.__PWA&&!(window.__google&&window.__google.on())){rec.gq={emails:gE||''};save();close();render();toast('Saved — Google Calendar + Meet link will be added within the hour');return}
  save();close();render();toast('Saved');
  if(kind==='event'&&toG)gCreate(rec,gE)});
 SH.addEventListener('click',async e=>{const a=e.target.closest('[data-a]');if(!a)return;
@@ -846,7 +876,7 @@ document.addEventListener('submit',async e=>{const id=e.target.id;
    if(voice){S.lock.voice=null;toast('Password changed — set your voice phrase again')}else toast('Master password changed');save();close();render()}catch(err){toast('Current password is wrong')}return}
  if(e.target.id==='aiForm'){e.preventDefault();const i=document.getElementById('aiIn');const v=i.value;window._draft='';i.value='';ask(v);return}
  const ck=e.target.closest('[data-addck]');if(ck){e.preventDefault();const t=S.trips.find(x=>x.id===ck.dataset.addck);const v=ck.elements.ck.value.trim();if(t&&v){t.checklist.push({t:v,d:false});save();render()}}});
-document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t)||bioClick(t)||quickClick(t))return;
+document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t)||bioClick(t)||quickClick(t)||gClick(t))return;
  const q=document.getElementById('qa');
  if(t.closest('#fab')){q.classList.toggle('on');return}
  const qb=t.closest('[data-q]');if(qb){q.classList.remove('on');if(qb.dataset.q==='paste'){pasteTask();return}openForm(qb.dataset.q);return}
@@ -882,7 +912,7 @@ document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t
  const pm=t.closest('[data-pdfmsg]');if(pm){const m=CHAT[+pm.dataset.pdfmsg];if(m)pdfFrom(`<div class="muted">AI Bondhu · ${fmtD(TODAY())}</div>${md(m.content)}`,`AI-Bondhu-${TODAY()}.pdf`);return}
  const cm=t.closest('[data-copymsg]');if(cm){const m=CHAT[+cm.dataset.copymsg];if(m)navigator.clipboard.writeText(m.content).then(()=>toast('Copied'),()=>toast('Copy was blocked'));return}
  const a=t.closest('[data-a]');if(!a)return;const act=a.dataset.a;
- if(act==='gsync')gSync();if(act==='gmail'){if(window.__PWA){(window.__pull?window.__pull():Promise.resolve()).then(()=>{render();toast('Up to date · mail is checked every hour')});}else gmailSync()}if(act==='drive')driveSync();if(act==='meet')meetSync();
+ if(act==='gsync')gSync();if(act==='gmail'){if(window.__PWA&&window.__google&&window.__google.on()){gmailSync()}else if(window.__PWA){(window.__pull?window.__pull():Promise.resolve()).then(()=>{render();toast('Up to date · mail is checked every hour')});}else gmailSync()}if(act==='drive')driveSync();if(act==='meet')meetSync();
  if(act==='brief')makeBrief();if(act==='briefpdf'&&S.brief)pdfFrom(`<h3>Morning brief</h3><div class="muted">${fmtD(TODAY())}</div>${md(S.brief.text)}`,`AI-Bondhu-brief-${TODAY()}.pdf`);
  if(act==='weekpdf')pdfFrom(reportHTML(),`AI-Bondhu-weekly-${TODAY()}.pdf`);
  if(act==='newchat'){CHAT=[];render()}
@@ -1115,8 +1145,14 @@ function quickCard(){if(isPA()||!window.__quick)return'';
  <button class="btn ${QK?'line':''}" data-qkey="1">${QK?'Make a new key (old one stops working)':'Set up — create my key'}</button></section>`}
 function quickClick(t){const k=t.closest('[data-qkey]');if(k){window.__quick.newKey().then(v=>{QK=v;render();toast('Key created — now make the Shortcut')}).catch(()=>toast('Could not create the key'));return true}
  const c=t.closest('[data-qcopy]');if(c){const v=c.dataset.qcopy==='key'?QK:c.dataset.qcopy==='url'?window.__quick.url:window.__quick.apikey;navigator.clipboard.writeText(v).then(()=>toast('Copied')).catch(()=>toast('Could not copy'));return true}return false}
+
+function googleCard(){const g=window.__google;if(!g||isPA())return'';const on=g.on();
+ return`<section class="card" style="margin-top:16px"><h2>Google — Gmail & Calendar</h2>
+ <p style="margin:0 0 12px;color:var(--mut);font-size:14px">${on?`Connected${g.email()?' as <b>'+esc(g.email())+'</b>':''}. Mail and your calendar update every time you open the app and every 2 minutes while it is open. The Meeting button books Google Calendar with a Meet link instantly.`:'Connect your Google account so important mail and your calendar are always up to date here, and the Meeting button books Google Calendar with a Meet link instantly.'}</p>
+ ${on?`<button class="btn line" data-gconn="off">Disconnect</button>`:`<button class="btn" data-gconn="on">Connect Google</button>`}</section>`}
+function gClick(t){const x=t.closest('[data-gconn]');if(!x)return false;if(x.dataset.gconn==='on')window.__google.connect();else{window.__google.disconnect();render();toast('Google disconnected on this device')}return true}
 /* ================= render ================= */
-const _vconn=V.connect;V.connect=()=>_vconn()+quickCard()+bioCard();
+const _vconn=V.connect;V.connect=()=>_vconn()+googleCard()+bioCard();
 function render(){const L=document.getElementById('lock');
  if(needLock()){document.body.classList.add('locked');M.innerHTML='';L.innerHTML=lockHTML();const p=document.getElementById('mpw');if(p)p.focus();return}
  document.body.classList.remove('locked');L.innerHTML='';
