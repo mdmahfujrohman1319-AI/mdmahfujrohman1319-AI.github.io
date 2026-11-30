@@ -102,6 +102,7 @@ main{padding:clamp(18px,3vw,36px) clamp(14px,3vw,40px) 120px;max-width:1320px;wi
 .dview{background:var(--soft);border-radius:14px;min-height:120px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:6px}.dview img{max-width:100%;max-height:62vh;display:block}.dview iframe{width:100%;height:62vh;border:0;background:#fff}.dview p{padding:20px;text-align:center;color:var(--mut)}
 .fi{font-size:11px;font-weight:800;letter-spacing:.02em}.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:4px 0 12px}.chk input{margin-top:3px;width:18px;height:18px;accent-color:var(--teal)}
 .mrow{transition:transform .2s,opacity .2s;touch-action:pan-y}.mact{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.mx{border:0;background:var(--soft);color:var(--mut);width:34px;height:34px;border-radius:10px;font-size:20px;line-height:1;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 12px 5px 5px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}.chip .av{width:26px;height:26px;font-size:11px}.chip.on{background:var(--teal);border-color:var(--teal);color:#fff}.chip.add{padding:6px 12px;color:var(--teal)}
 .tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--soft);color:var(--ink);white-space:nowrap}
 .tag.high,.tag.lapsed,.tag.overdue{background:light-dark(#FDE3E8,#4A1625);color:var(--bad)}
 .tag.med,.tag.check,.tag.pending,.tag.soon{background:light-dark(#FDF0DC,#45300F);color:var(--warn)}
@@ -817,7 +818,7 @@ const F={
  expected:{n:'expected',t:'Money coming in',f:()=>[['from','From / for what'],['two',[['amt','Amount','number'],['cur','Currency','select',CUR]]],['two',[['date','Expected date','date'],['prob','How likely (%)','number']]],['status','Status','select',[['expected','Expected'],['received','Received']]]],d:()=>({cur:'BDT',date:dOff(7),prob:70,status:'expected'})},
  renewal:{n:'renewals',t:'Renewal / document',f:()=>[['name','Name'],['two',[['kind','Type','select',[['sub','Subscription'],['bill','Bill'],['doc','Document / licence']]],['prov','Provider']]],['two',[['amt','Amount','number'],['cur','Currency','select',CUR]]],['two',[['next','Next renewal / expiry','date'],['cycle','Repeats','select',[['monthly','Monthly'],['quarterly','Every 3 months'],['yearly','Yearly'],['once','Once']]]]],['status','Status','select',[['active','Active'],['check','Needs checking'],['pending','Pending'],['paid','Paid once'],['lapsed','Lapsed / cancelled']]],['note','Notes','textarea']],d:()=>({kind:'sub',cur:'MYR',next:dOff(30),cycle:'monthly',status:'active'})},
  account:{n:'accounts',t:'My account',f:()=>[['name','Bank / wallet name (e.g. Maybank, DBBL, bKash, Cash)'],['two',[['cur','Currency','select',CUR],['open','Balance today','number']]]],d:()=>({cur:'BDT',open:0})},
- event:{n:'events',t:'Meeting / schedule',f:()=>[['title','Title'],['date','Date','date'],['two',[['start','Start','time'],['end','End','time']]],['two',[['type','Type','select',[['meeting','Meeting'],['work','Work block'],['personal','Personal']]],['with','With whom']]],['link','Meeting link (https://…)'],['gEmails','Invite emails for Google Meet (comma separated)'],['toG','Also add to Google Calendar with a Meet link','check']],d:()=>({date:selD,start:'10:00',end:'11:00',type:'meeting'})},
+ event:{n:'events',t:'Meeting / schedule',f:()=>[['title','Title'],['date','Date','date'],['two',[['start','Start','time'],['end','End','time']]],['two',[['type','Type','select',[['meeting','Meeting'],['work','Work block'],['personal','Personal']]],['with','With whom']]],['inv','Invite — tap names','invite'],['gEmails','Invite emails (filled from names above; type more, comma separated)'],['toG','Create Google Meet link & send invitations automatically','check'],['link','Other meeting link (only if not using Google Meet)']],d:()=>({date:selD,start:'10:00',end:'11:00',type:'meeting',toG:true})},
  note:{n:'notes',t:'Note',f:()=>[['title','Title'],['tag','Type','select',[['Meeting','Meeting note'],['Decision','Decision'],['Idea','Idea'],['Report','Report'],['Personal','Personal']]],['body','Note','textarea'],['pin','Pin to top','check']],d:()=>({tag:'Meeting',date:TODAY(),pin:false})},
  goal:{n:'goals',t:'Goal',f:()=>[['title','Goal'],['two',[['area','Area'],['due','Target date','date']]],['progress','Progress %','number']],d:()=>({area:'Abhijan Group',progress:0,due:dOff(90)})},
  person:{n:'people',t:'Person',f:()=>[['name','Name'],['role','Role'],['two',[['phone','WhatsApp number (e.g. 01XXXXXXXXX)'],['email','Email']]]],d:()=>({})},
@@ -826,14 +827,21 @@ const F={
 function fld([k,l,t='text',o]){if(k==='two')return`<div class="two">${l.map(fld).join('')}</div>`;const id='f_'+k;
  if(t==='select')return`<div class="fld"><label for="${id}">${l}</label><select id="${id}" name="${k}">${o.map(([v,x])=>`<option value="${esc(v)}">${esc(x)}</option>`).join('')}</select></div>`;
  if(t==='textarea')return`<div class="fld"><label for="${id}">${l}</label><textarea id="${id}" name="${k}"></textarea></div>`;
+ if(t==='invite'){const P=S.people.filter(p=>p.email);return`<div class="fld"><label>${l}</label><div class="chips">${P.map(p=>`<button type="button" class="chip" data-inv="${esc(p.email)}" data-invn="${esc(p.name)}"><span class="av">${esc(ini(p.name))}</span>${esc(p.name.split(' ').slice(-1)[0])}</button>`).join('')||''}<a class="chip add" href="#team" data-a="close">${P.length?'+ Add':'Add team emails in Team →'}</a></div></div>`}
  if(t==='check')return`<label class="fld" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="${id}" name="${k}" style="width:22px;height:22px;min-height:0">${l}</label>`;
  return`<div class="fld"><label for="${id}">${l}</label><input id="${id}" name="${k}" type="${t}" ${t==='number'?'step="any"':''}></div>`}
 const OV=document.getElementById('ov'),SH=document.getElementById('sheet');
 let cur=null;
-function openForm(kind,id,preset){const c=F[kind];if(!c)return;const ex=id?S[c.n].find(x=>x.id===id):null;const v={...c.d(),...(preset||{}),...(ex||{})};
+function openForm(kind,id,preset){const c=F[kind];if(!c)return;const ex=id?S[c.n].find(x=>x.id===id):null;const v={...c.d(),...(preset||{}),...(ex||{})};if(kind==='event'){if(ex)v.toG=false;if(!v.gEmails&&v.invited)v.gEmails=v.invited}
  cur={kind,id:ex?id:null,c};SH.innerHTML=`<h3>${ex?'Edit':'New'} ${c.t.toLowerCase()}</h3><form id="frm">${c.f().map(fld).join('')}<div class="acts">${ex?'<button type="button" class="btn del" data-a="del">Delete</button>':''}<button type="button" class="btn line" data-a="close">Cancel</button><button class="btn" type="submit">Save</button></div></form>`;
  const fm=document.getElementById('frm');for(const el of fm.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!v[el.name];else if(v[el.name]!==undefined)el.value=v[el.name]}
- OV.classList.add('on');setTimeout(()=>{const f=fm.querySelector('input,select,textarea');f&&f.focus()},50)}
+ syncChips(fm);OV.classList.add('on');setTimeout(()=>{const f=fm.querySelector('input,select,textarea');f&&f.focus()},50)}
+const emList=v=>String(v||'').split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);
+function syncChips(fm){const g=fm.elements.gEmails;if(!g)return;const L=emList(g.value).map(x=>x.toLowerCase());fm.querySelectorAll('[data-inv]').forEach(c=>c.classList.toggle('on',L.includes(c.dataset.inv.toLowerCase())))}
+SH.addEventListener('click',e=>{const c=e.target.closest('[data-inv]');if(!c)return;const fm=c.closest('form');const g=fm.elements.gEmails;let L=emList(g.value);const em=c.dataset.inv;
+ const has=L.some(x=>x.toLowerCase()===em.toLowerCase());L=has?L.filter(x=>x.toLowerCase()!==em.toLowerCase()):[...L,em];g.value=L.join(', ');
+ const names=[...fm.querySelectorAll('[data-inv]')].filter(x=>L.some(y=>y.toLowerCase()===x.dataset.inv.toLowerCase())).map(x=>x.dataset.invn.split(' ').slice(-1)[0]);const w=fm.elements.with;if(w&&(!w.value||w.dataset.auto)){w.value=names.join(', ');w.dataset.auto='1'}
+ if(fm.elements.toG&&L.length)fm.elements.toG.checked=true;syncChips(fm)});
 const close=()=>{OV.classList.remove('on');cur=null};
 let undoSnap=null;
 const TO=document.getElementById('toast');let tt;
@@ -842,7 +850,7 @@ document.getElementById('toastUndo').onclick=()=>{if(undoSnap){S=migrate(JSON.pa
 SH.addEventListener('submit',e=>{e.preventDefault();if(!cur)return;const fm=e.target;const o={};
  for(const el of fm.elements){if(!el.name)continue;o[el.name]=el.type==='checkbox'?el.checked:el.type==='number'?(parseFloat(el.value)||0):el.value.trim()}
  const k=Object.keys(o).find(x=>['title','name','from','to'].includes(x));if(k&&!o[k]){fm.elements[k].focus();return}
- const{c,id,kind}=cur;const toG=o.toG,gE=o.gEmails;delete o.toG;delete o.gEmails;
+ const{c,id,kind}=cur;const toG=o.toG,gE=o.gEmails;delete o.toG;delete o.gEmails;delete o.inv;if(kind==='event'&&gE)o.invited=gE;
  if(kind==='goal')o.progress=Math.max(0,Math.min(100,o.progress));
  if(c.n==='tasks'){const prev=id&&S.tasks.find(x=>x.id===id);if(o.status==='done'&&(!prev||prev.status!=='done'))o.doneAt=TODAY()}
  let rec;if(id){rec=S[c.n].find(x=>x.id===id);Object.assign(rec,o)}else{rec={...c.d(),...o,id:uid()};S[c.n].push(rec)}
