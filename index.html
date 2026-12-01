@@ -358,7 +358,7 @@ const team={async list(){await ready;const{data,error}=await sb.rpc('pa_list');i
  async invite(name,email){await ready;const{data,error}=await sb.rpc('pa_invite',{p_name:name,p_email:email});if(error)throw error;return data},
  async remove(id){await ready;const{error}=await sb.rpc('pa_remove',{p_id:id});if(error)throw error}};window.__team=team;
 window.__pull=pull;
-window.__quick={url:SBURL+'/rest/v1/rpc/quick_add',apikey:SBKEY,async newKey(){await ready;const{data,error}=await sb.rpc('quick_token_new');if(error)throw error;return data}};
+window.__quick={fn:SBURL+'/functions/v1/quick',url:SBURL+'/rest/v1/rpc/quick_add',apikey:SBKEY,async newKey(){await ready;const{data,error}=await sb.rpc('quick_token_new');if(error)throw error;return data}};
 const downloads={async save({filename,data}){const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000)}};
 window.claude={use:async n=>n==='mcp'?(window.__google.on()?gmcp:null):n==='db'?(await ready,db):n==='dictation'?dict:n==='downloads'?downloads:null};
 if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
@@ -1161,13 +1161,14 @@ async function pasteTask(){let txt='';try{txt=(await navigator.clipboard.readTex
  if(meet)openForm('event',null,{title:'Meeting: '+first,date:dOff(1),toG:true,link:''});else openForm('task',null,{title:first,note:txt,prio:'med',due:dOff(1)})}
 
 let QK=null;
-function quickCard(){if(isPA()||!window.__quick)return'';
- return`<section class="card" style="margin-top:16px"><h2>Add from WhatsApp & Gmail (iPhone share button)</h2>
- <p style="margin:0 0 12px;color:var(--mut);font-size:14px">Select a message in WhatsApp or Gmail → Share → <b>AI Bondhu Task</b> or <b>AI Bondhu Meeting</b>. It lands here in seconds; meetings get a Google Calendar invite with a Meet link within the hour.</p>
- ${QK?`<div class="banner" style="flex-direction:column;align-items:flex-start;gap:6px"><b>Your private key (keep it secret):</b><code style="word-break:break-all;font-size:13px">${esc(QK)}</code><button class="btn sm" data-qcopy="key">Copy key</button><b style="margin-top:6px">Web address:</b><code style="word-break:break-all;font-size:13px">${esc(window.__quick.url)}</code><button class="btn sm line" data-qcopy="url">Copy address</button><b style="margin-top:6px">apikey:</b><code style="word-break:break-all;font-size:13px">${esc(window.__quick.apikey)}</code><button class="btn sm line" data-qcopy="api">Copy apikey</button></div>`:''}
- <button class="btn ${QK?'line':''}" data-qkey="1">${QK?'Make a new key (old one stops working)':'Set up — create my key'}</button></section>`}
+function quickCard(){if(isPA()||!window.__quick)return'';const link=QK?window.__quick.fn+'?k='+QK+'&t=':'';
+ return`<section class="card" style="margin-top:16px"><h2>Siri & Apple Watch — add a task by voice</h2>
+ <p style="margin:0 0 12px;color:var(--mut);font-size:14px">Say <b>“Hey Siri, Bondhu task”</b> on your Apple Watch or iPhone, speak the task, and it lands in AI Bondhu in a few seconds.</p>
+ ${QK?`<div class="banner" style="flex-direction:column;align-items:flex-start;gap:8px"><b>Your private link (keep it secret):</b><code style="word-break:break-all;font-size:12px">${esc(link)}</code><button class="btn sm" data-qcopy="link">Copy link</button>
+ <ol style="margin:4px 0 0;padding-left:20px;font-size:14px;line-height:1.6"><li>iPhone → <b>Shortcuts</b> app → <b>+</b> → name it <b>Bondhu task</b>.</li><li>Add action <b>Dictate Text</b> (tap “Language” → English or বাংলা).</li><li>Add action <b>URL Encode</b> (it uses Dictated Text).</li><li>Add action <b>Get Contents of URL</b> → tap URL → paste the link → right after <b>t=</b> tap the variable bar and pick <b>URL Encoded Text</b>.</li><li>Add action <b>Show Result</b>.</li><li>Tap <b>ⓘ</b> → turn on <b>Show on Apple Watch</b>. Done.</li></ol></div>`:''}
+ <button class="btn ${QK?'line':''}" data-qkey="1">${QK?'Make a new link (old one stops working)':'Set up — create my private link'}</button></section>`}
 function quickClick(t){const k=t.closest('[data-qkey]');if(k){window.__quick.newKey().then(v=>{QK=v;render();toast('Key created — now make the Shortcut')}).catch(()=>toast('Could not create the key'));return true}
- const c=t.closest('[data-qcopy]');if(c){const v=c.dataset.qcopy==='key'?QK:c.dataset.qcopy==='url'?window.__quick.url:window.__quick.apikey;navigator.clipboard.writeText(v).then(()=>toast('Copied')).catch(()=>toast('Could not copy'));return true}return false}
+ const c=t.closest('[data-qcopy]');if(c){const v=c.dataset.qcopy==='link'?window.__quick.fn+'?k='+QK+'&t=':c.dataset.qcopy==='key'?QK:window.__quick.url;navigator.clipboard.writeText(v).then(()=>toast('Copied')).catch(()=>toast('Could not copy'));return true}return false}
 
 function googleCard(){const g=window.__google;if(!g||isPA())return'';const on=g.on();
  return`<section class="card" style="margin-top:16px"><h2>Google — Gmail & Calendar</h2>
@@ -1185,7 +1186,7 @@ function evClick(t){const d=t.closest('[data-evdone]');if(d){const id=d.dataset.
  const x=t.closest('[data-evdel]');if(x){if(x.dataset.sure){delEvent(x.dataset.evdel,x.dataset.src)}else{x.dataset.sure='1';x.textContent='Delete?';x.style.width='auto';x.style.padding='0 10px';x.style.fontSize='13px';x.style.background='var(--bad)';x.style.color='#fff';setTimeout(()=>{if(x.isConnected){delete x.dataset.sure;x.textContent='×';x.removeAttribute('style')}},4000)}return true}
  return false}
 /* ================= render ================= */
-const _vconn=V.connect;V.connect=()=>_vconn()+googleCard()+bioCard();
+const _vconn=V.connect;V.connect=()=>_vconn()+googleCard()+quickCard()+bioCard();
 function render(){const L=document.getElementById('lock');
  if(needLock()){document.body.classList.add('locked');M.innerHTML='';L.innerHTML=lockHTML();const p=document.getElementById('mpw');if(p)p.focus();return}
  document.body.classList.remove('locked');L.innerHTML='';
