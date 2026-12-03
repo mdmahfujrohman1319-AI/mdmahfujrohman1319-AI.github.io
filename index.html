@@ -436,7 +436,7 @@ function SET0(){return{name:'Mahfuj',rate:28.5,usd:122,dayStart:'09:00',dayEnd:'
 const EMPTY=()=>({v:2,settings:SET0(),people:[],tasks:[],accounts:[],tx:[],expected:[],renewals:REAL_RENEWALS(),events:[],notes:[],goals:[],habits:[],trips:[],cache:{},brief:null,moneyClean:true});
 function migrate(s){if(!s||typeof s!=='object')return sample();
  s.settings={...SET0(),...(s.settings||{})};
- for(const k of['people','tasks','accounts','tx','expected','events','notes','goals','habits','trips'])if(!Array.isArray(s[k]))s[k]=[];
+ for(const k of['people','tasks','accounts','tx','expected','events','notes','goals','habits','trips','daily'])if(!Array.isArray(s[k]))s[k]=[];
  if(!Array.isArray(s.renewals)){s.renewals=REAL_RENEWALS();(s.bills||[]).forEach(b=>s.renewals.push({id:b.id||uid(),name:b.name,prov:'',amt:b.amt,cur:b.cur,next:b.due,cycle:b.freq==='once'?'once':b.freq,status:'active',kind:'bill',note:''}))}
  delete s.bills;delete s.odoo;s.cache=s.cache||{};
  if(!s.moneyClean){const SA={a1:'Company-linked bank (BDT)',a2:'bKash personal',a3:'Maybank (MYR)',a4:'Cash in hand (MYR)'};const smp=s.accounts.filter(a=>SA[a.id]===a.name).map(a=>a.id);
@@ -663,6 +663,12 @@ function ring(date){const ev=dayEvents(date);const cx=120,cy=120,R=96;
 
 /* ================= views ================= */
 const V={};
+
+const DAILY=()=>(Array.isArray(S.daily)?S.daily:(S.daily=[]));
+const nowHM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+function dailyCard(){const L=DAILY();if(!L.length)return'';const t=TODAY();const left=L.filter(x=>!(x.log||{})[t]).length;
+ return`<section class="card c12"><h2>Every day ${left?`<span class="tag overdue">${left} to do today</span>`:'<span class="tag">All done today ✓</span>'}<span class="sp"></span><button class="btn sm ghost" data-new="daily">+ Daily item</button></h2><div class="list">${L.map(x=>{const done=!!(x.log||{})[t];const late=!done&&x.time&&nowHM()>=mins(x.time);
+  return`<div class="row ${done?'evdone':''}"><button class="chk ${done?'on':''}" data-daily="${esc(x.id)}" aria-label="Mark done today">${done?'✓':''}</button><div class="t clk" data-edit="daily:${esc(x.id)}"><b>${esc(x.name)}</b><small>Every day${x.time?' · by '+esc(x.time):''}${late?' · <span class="od">due now</span>':''}</small></div>${x.url?`<a class="btn sm ${done?'ghost':''}" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">Open</a>`:''}</div>`}).join('')}</div></section>`}
 V.home=()=>{const now=new Date();const h=now.getHours();const greet=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
  const ot=openTasks();const over=ot.filter(t=>t.due&&daysTo(t.due)<0);const mine=ot.filter(t=>t.owner==='me');const deleg=ot.filter(t=>t.owner!=='me');
  const ev=dayEvents(TODAY());const nextE=ev.find(e=>mins(e.end||e.start)>h*60+now.getMinutes());
@@ -682,7 +688,7 @@ V.home=()=>{const now=new Date();const h=now.getHours();const greet=h<12?'Good m
    <div class="acts2"><a class="btn" href="#ai">${svgI('ai')}Ask AI Bondhu</a>${DICT?`<button class="btn glass" data-a="speak">${svgI('mic')}Speak a task</button>`:''}<button class="btn glass" data-a="brief">${S.brief&&S.brief.loading?'Writing brief…':'Morning brief'}</button></div>
   </div>${ring(TODAY())}</section>
   ${S.brief&&(S.brief.text||S.brief.loading)?`<section class="card c12"><h2>Morning brief<span class="sp"></span><span class="tag">${S.brief.src==='scheduled'?'Auto, 8 am':'Written'} ${ago(S.brief.at)}</span><button class="btn sm ghost" data-a="brief">Refresh</button><button class="btn sm ghost" data-a="briefpdf">PDF</button></h2><div class="brief" id="briefTxt">${md(S.brief.text||'Writing…')}</div></section>`:''}
-  ${kpiCards(mi,mo,exp,ot,deleg,over)}
+  ${dailyCard()}${kpiCards(mi,mo,exp,ot,deleg,over)}
   <section class="card c7"><h2>Your focus list<span class="sp"></span><a class="btn sm ghost" href="#tasks">All tasks</a></h2><div class="list">${focus.map(taskRow).join('')||'<div class="empty">Nothing on your plate. Delegate or add a task with +.</div>'}</div></section>
   <section class="card c5"><h2>Today's timeline<span class="sp"></span><a class="btn sm ghost" href="#calendar">Schedule</a></h2><div class="list">${ev.map(e=>`<div class="row"><span class="tm">${esc(e.start)}</span><div class="t"><b>${esc(e.title)}</b><small>${esc(e.end?e.start+'–'+e.end:'')}${e.with?' · '+esc(e.with):''}</small></div>${e.src==='google'?'<span class="tag g">Google</span>':''}</div>`).join('')||'<div class="empty">No events today.</div>'}</div></section>
   <section class="card c6"><h2>Renewals & deadlines<span class="sp"></span><a class="btn sm ghost" href="#renewals">All</a></h2><div class="list">${ren.map(r=>{const[c,l]=renTag(r);return`<div class="row clk" data-edit="renewal:${r.id}"><div class="t"><b>${esc(r.name)}</b><small>${r.next?fmtD(r.next):'No date yet'} · ${esc(r.prov||r.kind)}</small></div>${r.amt?`<span class="amt">${money(r.amt,r.cur)}</span>`:''}<span class="tag ${c}">${l}</span></div>`}).join('')||'<div class="empty">Nothing due in the next 30 days.</div>'}</div></section>
@@ -836,6 +842,7 @@ const F={
  goal:{n:'goals',t:'Goal',f:()=>[['title','Goal'],['two',[['area','Area'],['due','Target date','date']]],['progress','Progress %','number']],d:()=>({area:'Abhijan Group',progress:0,due:dOff(90)})},
  person:{n:'people',t:'Person',f:()=>[['name','Name'],['role','Role'],['two',[['phone','WhatsApp number (e.g. 01XXXXXXXXX)'],['email','Email']]]],d:()=>({})},
  habit:{n:'habits',t:'Habit',f:()=>[['name','Habit']],d:()=>({log:{}})},
+ daily:{n:'daily',t:'Every-day item',f:()=>[['name','What to do every day'],['url','Link to open (optional, e.g. Google Sheet)'],['time','Do it by','time']],d:()=>({time:'20:00',log:{}})},
  trip:{n:'trips',t:'Trip',f:()=>[['two',[['from','From'],['to','To']]],['two',[['depart','Depart','date'],['ret','Return','date']]],['purpose','Purpose','textarea'],['two',[['flight','Flight'],['stay','Where staying']]]],d:()=>({from:'Kuala Lumpur',to:'Dhaka',depart:dOff(14),checklist:[{t:'Passport valid 6+ months',d:false},{t:'Malaysia pass valid for re-entry',d:false},{t:'Book flight',d:false}]})}};
 function fld([k,l,t='text',o]){if(k==='two')return`<div class="two">${l.map(fld).join('')}</div>`;const id='f_'+k;
  if(t==='select')return`<div class="fld"><label for="${id}">${l}</label><select id="${id}" name="${k}">${o.map(([v,x])=>`<option value="${esc(v)}">${esc(x)}</option>`).join('')}</select></div>`;
@@ -926,6 +933,7 @@ document.addEventListener('click',e=>{const t=e.target;if(docClick(t)||paClick(t
  const rf2=t.closest('[data-rf]');if(rf2){rf=rf2.dataset.rf;render();return}
  const dy=t.closest('[data-day]');if(dy){selD=dy.dataset.day;render();return}
  const sl=t.closest('[data-slot]');if(sl){const s=mins(sl.dataset.slot);openForm('event',null,{date:selD,start:hm(s),end:hm(Math.min(s+60,1439))});return}
+ const dl=t.closest('[data-daily]');if(dl){const x=DAILY().find(y=>y.id===dl.dataset.daily);if(x){x.log=x.log||{};const d=TODAY();x.log[d]?delete x.log[d]:x.log[d]=1;const ks=Object.keys(x.log).sort();ks.slice(0,-60).forEach(k=>delete x.log[k]);save();render()}return}
  const hb=t.closest('[data-hab]');if(hb){const[id,d]=hb.dataset.hab.split('|');const h=S.habits.find(x=>x.id===id);if(h){h.log[d]?delete h.log[d]:h.log[d]=1;save();render()}return}
  const tck=t.closest('[data-tck]');if(tck){const[id,i]=tck.dataset.tck.split('|');const tr=S.trips.find(x=>x.id===id);if(tr&&tr.checklist[i]){tr.checklist[i].d=!tr.checklist[i].d;save();render()}return}
  const rc=t.closest('[data-recv]');if(rc){const x=S.expected.find(v=>v.id===rc.dataset.recv);if(x){x.status='received';S.tx.push({id:uid(),date:TODAY(),type:'in',amt:x.amt,cur:x.cur,acc:(S.accounts.find(a=>a.cur===x.cur)||S.accounts[0]||{}).id,cat:'Income',note:x.from});save();render();toast('Recorded as money in')}return}
